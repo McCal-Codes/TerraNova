@@ -122,8 +122,9 @@ The test is skipped unless `TN_PARITY_DIR` is set. It prints and writes
 game blocks found where the evaluator says air, and the lowest divergence. An
 unseeded run is included as a control.
 
-`worldStructure.json` is read for `ContentFields` base heights. Put the values
-the game really used there (see the second finding below).
+`worldStructure.json` is read for base heights: `Framework` DecimalConstants
+first, then legacy `ContentFields`. Put the values the game really used there
+(see the second finding below).
 
 ### Result (December 14, 2026, Hytale 0.8.1 release)
 
@@ -215,16 +216,33 @@ None is exact, and none should be read as a pass. What these runs found:
 
 Open, in rough order of size:
 
-- Stonecrest_Star_Reach_Heights is off by about 100 blocks of height. Not
-  diagnosed.
-- `Debug_Gum_Bushlands` has `"SeedOverride": "a"` in its `WorldGen` config. The
-  harness used the numeric `Seed`, which may be the wrong root key for that
-  world. How the game combines the two is not checked.
+- **Stonecrest_Star_Reach_Heights** fails on its tall plateaus (game tops at 205
+  to 297, preview solid only below about 110). Every node type it uses has a
+  handler. A probe traced the gap to `StarReach_BaseNoise2`, whose large term is
+  `Abs(Slider(Base-Simplex-384))` with a (150, 150) shift; changing Slider shift
+  signs in memory moved a sampled match from 72.7% to 83.6%, with mixed best
+  signs per Slider. So the `Slider` offset rule (`handlers/transforms.ts`) is
+  suspect, and there is likely a second cause. Not fixed.
+- **`DistanceToBiomeEdge`** returns the distance to a fixed 64 block box. In a
+  single biome world the real distance is large, so the preview sinks terrain in
+  a stripe near x or z = 64. Seen in the Stonecrest probe; not the main error.
+- **`SeedOverride`.** Debug_Gum_Bushlands and the game's Test_Features instance
+  set `"SeedOverride": "a"` in `WorldGen`. Using `a` as the seed text in place
+  of the numeric `Seed` raised Gum Bushlands from 93.73% to 95.07% and cut the
+  mean surface difference from 10.3 to 6.9, so the override text is very likely
+  the generator's root key. The table row above is the numeric seed run.
+- **Caves.** The `Graph` content is not evaluated (see `Graph` above). The
+  shipped cave pattern is `Min(terrain, YSampled(Mix(1, Graph, band curve)))`
+  with the band mostly 90 below to 30 above Base. Tunnels are graph nodes on a
+  15 to 30 block jittered grid joined by nearest-neighbour edges, carved by a
+  content density of `DistanceToGraphEdge` plus noise (about 4 to 10 blocks
+  wide). Connection rules, seeds and the Transition fields live in server code,
+  so a block exact port is not possible from the assets; a depth band indicator
+  or an approximate carve is.
 - Cell noise (below) is used by most shipped biomes (`PositionsCellNoise` 205
   uses, `CellNoise2D` 48) and is a known mismatch.
-- Node types in the shipped biomes with no check here yet include `Slider`,
-  `Scaler`, `FastGradientWarp`, `DistanceToBiomeEdge` and the `Framework`
-  positions reference (`World-Biome-Cells`).
+- `YSampled`: the handler reads `IsInterpolated`, the assets write `Interpolate`
+  (same default, so no effect yet).
 
 ### Several biomes and the blend between them
 
@@ -254,9 +272,49 @@ The game blends terrain across roughly 16 blocks either side of a border (the
 transition distance). That blend is what differs, and the harness does not
 model it, so the two lower rows are not an evaluator error measurement.
 
-The ranges were too narrow for any column to sit more than 32 blocks from a
-border, so there is no per biome row; which of the five biomes the exact
-columns fall in was not broken out. Wider ranges would fix both.
+A per biome row needs a column with no other biome within the structure's
+blend reach (transition distance plus edge distance, 48 blocks here). The
+ranges were too narrow for that, so there is no per biome row and the exact
+columns were not broken out by biome. Distances are measured on an 8 block
+lattice, so the bands are approximate.
+
+### Tint coded biomes and the game's blend weights
+
+A second test structure (`TN_Parity3`) gives each of the five biomes a pure
+grass tint (red, green, blue, yellow, magenta) and wider ranges (selector scale
+400). The game saves a tint per column and blends it across borders, so the
+saved tint is the game's own record of which biome, and how much of each, it
+used at every column.
+
+Tint storage (`Components.BlockChunk.Data`, decoded on 4,160 chunks with every
+index inside its palette): one byte, a little endian `uint16` palette size, that
+many little endian ARGB `int32` colors, a little endian `int32` byte length
+(1280), then 1,024 column indices packed 10 bits each, least significant bit
+first. Blended colors look gamma mixed (for example `3a3afa` one step from pure
+blue toward yellow), so weights should be recovered in squared space; not yet
+verified.
+
+Result (seed 20261214; 4.26 million columns: 65.3% a pure biome color, 34.7%
+blended). Block comparison on the part of 400 chunks that finished before the
+run timed out:
+
+| Columns | Count | Blocks matching | Surface exact |
+| --- | ---: | ---: | ---: |
+| No other biome within 48 blocks | 4,800 | 100% | 100% |
+| Border over 32 blocks away | 18,288 | 99.90% | 92.63% |
+| Border 17 to 32 blocks away | 93,616 | 99.72% | 69.65% |
+| Border 9 to 16 blocks away | 140,736 | 99.60% | 59.34% |
+| Border 0 to 8 blocks away | 152,160 | 97.53% | 26.73% |
+
+Only two biomes (red and magenta) got an interior row before the timeout. The
+blend reaches well past 16 blocks here, so the transition is wider than
+`DefaultTransitionDistance` alone suggests.
+
+How the game's own test instances are built, worth copying: `CubicTest` uses a
+different wool block for each terrain feature, a fixed seed and spawn point,
+and removes itself when empty; `Test_Features` places its test biome at a fixed
+coordinate (a `PositionsCellNoise` over a one entry position list) with a
+buffer biome around it, and pins the seed with `SeedOverride`.
 
 ### Not covered yet
 

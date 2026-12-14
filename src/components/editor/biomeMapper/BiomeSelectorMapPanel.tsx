@@ -31,6 +31,7 @@ export function BiomeSelectorMapPanel() {
     ranges: biomeRanges,
     defaultBiome: noiseRangeConfig?.DefaultBiome ?? "",
     resolution,
+    transitionDistance: noiseRangeConfig?.DefaultTransitionDistance ?? 0,
     enabled: biomeRanges.length > 0 && nodes.length > 0,
   });
 

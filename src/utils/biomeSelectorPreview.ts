@@ -3,6 +3,7 @@ import type { BiomeRangeEntry } from "@/stores/slices/types";
 import { evaluateDensityGrid } from "@/utils/density/evaluateGrid";
 import { resolveBiomeAt, resolveBiomeIndexAt } from "@/utils/biomeRangeDomain";
 import { biomeColor } from "@/utils/biomeRangeColors";
+import { biomeBlendAt } from "@/utils/biomeBlend";
 
 export interface BiomeSelectorMapResult {
   width: number;
@@ -13,6 +14,8 @@ export interface BiomeSelectorMapResult {
   noiseValues: Float32Array;
   /** Unique biome names in index order */
   biomeNames: string[];
+  /** World blocks covered by one pixel. */
+  blocksPerPixel: number;
 }
 
 export interface BuildBiomeSelectorMapOptions {
@@ -96,6 +99,7 @@ export function buildBiomeSelectorMap(
     biomeIndices,
     noiseValues: grid.values,
     biomeNames,
+    blocksPerPixel: (rangeMax - rangeMin) / resolution,
   };
 }
 
@@ -103,9 +107,24 @@ export function biomeSelectorMapToImageData(
   map: BiomeSelectorMapResult,
   ranges: BiomeRangeEntry[],
   defaultBiome: string,
+  /** The structure's transition distance in blocks; borders fade across it as in game. */
+  transitionDistance = 0,
 ): ImageData {
   const { width, height, biomeIndices } = map;
   const data = new Uint8ClampedArray(width * height * 4);
+  const rgbByBiome = new Map<string, [number, number, number]>();
+  const rgbOf = (name: string) => {
+    let rgb = rgbByBiome.get(name);
+    if (!rgb) {
+      rgb = hslToRgb(biomeColor(name));
+      rgbByBiome.set(name, rgb);
+    }
+    return rgb;
+  };
+  // The blend works in pixels here, so the distance is converted once.
+  const transitionPixels = map.blocksPerPixel > 0 ? transitionDistance / map.blocksPerPixel : 0;
+  const noiseAt = (x: number, y: number) =>
+    map.noiseValues[Math.max(0, Math.min(height - 1, y)) * width + Math.max(0, Math.min(width - 1, x))] ?? 0;
 
   for (let i = 0; i < biomeIndices.length; i++) {
     const idx = biomeIndices[i];
@@ -113,7 +132,18 @@ export function biomeSelectorMapToImageData(
       idx >= 0 && idx < ranges.length
         ? ranges[idx].Biome
         : defaultBiome || "default";
-    const [r, g, b] = hslToRgb(biomeColor(biomeName));
+    let [r, g, b] = rgbOf(biomeName);
+    if (transitionPixels > 0) {
+      const blend = biomeBlendAt(noiseAt, ranges, defaultBiome || "default", transitionPixels, i % width, Math.floor(i / width));
+      if (blend.secondary) {
+        // Colours mix by their squares, which is how the game's tint blends.
+        const other = rgbOf(blend.secondary);
+        const w = blend.secondaryWeight;
+        r = Math.sqrt((1 - w) * r * r + w * other[0] * other[0]);
+        g = Math.sqrt((1 - w) * g * g + w * other[1] * other[1]);
+        b = Math.sqrt((1 - w) * b * b + w * other[2] * other[2]);
+      }
+    }
     const o = i * 4;
     data[o] = r;
     data[o + 1] = g;

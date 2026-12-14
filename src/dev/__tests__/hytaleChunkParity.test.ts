@@ -1,3 +1,4 @@
+import { biomeBlendAt } from "@/utils/biomeBlend";
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -41,6 +42,7 @@ const dir = env.TN_PARITY_DIR;
 const assetsRoot = env.TN_PARITY_ASSETS;
 /** Set to 1 to carve approximate caves from the game's graph generators. */
 const carveCaves = env.TN_PARITY_CAVES === "1";
+const chunkStride = Math.max(1, Math.floor(Number(env.TN_PARITY_EVERY ?? "1")) || 1);
 const ignorePrefixes: string[] = (env.TN_PARITY_IGNORE ?? "")
   .split(",")
   .map((s: string) => s.trim())
@@ -139,7 +141,9 @@ describe.skipIf(!dir)("Hytale chunk parity (local game data)", () => {
     const contentFields = parseContentFieldsFromWorldStructure(ws);
     const worldSeed = readFileSync(join(root, "seed.txt"), "utf8").trim();
     const chunkDir = join(root, "chunks");
-    const files = existsSync(chunkDir) ? readdirSync(chunkDir).filter((f: string) => f.endsWith(".json")) : [];
+    const allFiles = existsSync(chunkDir) ? readdirSync(chunkDir).filter((f: string) => f.endsWith(".json")) : [];
+    // TN_PARITY_EVERY=N scores every Nth chunk, for a quick run on a large dump.
+    const files = allFiles.filter((_: string, i: number) => i % chunkStride === 0);
     expect(files.length).toBeGreaterThan(0);
 
     const ranges = ws.Biomes ?? [];
@@ -242,6 +246,11 @@ describe.skipIf(!dir)("Hytale chunk parity (local game data)", () => {
       return b;
     };
     const blocksSeen: Record<string, number> = {};
+    // Columns the blend rule reaches, scored with and without it.
+    const borderPlain = emptyBucket();
+    const borderBlended = emptyBucket();
+    const transitionDistance = ws.DefaultTransitionDistance ?? 0;
+    const selectorAt = selector ? (sx: number, sz: number) => selector.evaluate(selector.rootId, sx, 0, sz) : null;
 
     for (const file of files) {
       const chunk = readJson<DumpedChunk>(join(chunkDir, file));
@@ -260,6 +269,11 @@ describe.skipIf(!dir)("Hytale chunk parity (local game data)", () => {
           const name = biomeAt(x, z);
           const ctx = terrain.get(name)!;
           const b = bucket(bucketFor(x, z, name));
+          const blend = selectorAt
+            ? biomeBlendAt(selectorAt, ranges, ws.DefaultBiome, transitionDistance, x, z)
+            : null;
+          const neighbor = blend?.secondary ? terrain.get(blend.secondary) : undefined;
+          let blendedTop = -1;
           const bands = caveBands.get(name);
           const check = caveCheck[name];
           const base = (lz * chunk.sizeX + lx) * yRange;
@@ -268,7 +282,18 @@ describe.skipIf(!dir)("Hytale chunk parity (local game data)", () => {
           for (let y = chunk.yMin; y < chunk.yMax; y++) {
             const id = chunk.blocks[base + (y - chunk.yMin)];
             const gameSolid = !air.has(id);
-            const localSolid = ctx.evaluate(ctx.rootId, x, y, z) > SOLID_THRESHOLD;
+            const localDensity = ctx.evaluate(ctx.rootId, x, y, z);
+            const localSolid = localDensity > SOLID_THRESHOLD;
+            if (neighbor && blend) {
+              const w = blend.secondaryWeight;
+              const blendedSolid =
+                (1 - w) * localDensity + w * neighbor.evaluate(neighbor.rootId, x, y, z) > SOLID_THRESHOLD;
+              if (blendedSolid) blendedTop = y;
+              borderPlain.voxels++;
+              borderBlended.voxels++;
+              if (gameSolid !== localSolid) borderPlain.mismatches++;
+              if (gameSolid !== blendedSolid) borderBlended.mismatches++;
+            }
             if (gameSolid) {
               gameTop = y;
               const blockName = chunk.names[String(id)] ?? `id ${id}`;
@@ -290,6 +315,15 @@ describe.skipIf(!dir)("Hytale chunk parity (local game data)", () => {
             }
           }
           b.columns++;
+          if (neighbor) {
+            for (const [target, top] of [[borderPlain, localTop], [borderBlended, blendedTop]] as const) {
+              const d = Math.abs(gameTop - top);
+              target.columns++;
+              if (d === 0) target.surfaceExact++;
+              target.surfaceAbsDiffSum += d;
+              target.surfaceMaxDiff = Math.max(target.surfaceMaxDiff, d);
+            }
+          }
           const diff = Math.abs(gameTop - localTop);
           if (diff === 0) b.surfaceExact++;
           b.surfaceAbsDiffSum += diff;
@@ -321,6 +355,8 @@ describe.skipIf(!dir)("Hytale chunk parity (local game data)", () => {
       chunks: files.length,
       blendReachBlocks: reach,
       insideOneBiome: summarize(interior),
+      nearBorderWithoutBlend: summarize(borderPlain),
+      nearBorderWithBlend: summarize(borderBlended),
       byBiome: Object.fromEntries([...buckets].map(([key, b]) => [key, summarize(b)])),
       importedDensitiesNotFound: unresolvedImports,
       caveBands: Object.fromEntries(

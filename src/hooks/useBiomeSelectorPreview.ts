@@ -12,6 +12,8 @@ export function useBiomeSelectorPreview(options: {
   edges: Edge[];
   ranges: BiomeRangeEntry[];
   defaultBiome: string;
+  /** Blocks across which neighbouring biomes fade into each other; 0 draws hard borders. */
+  transitionDistance?: number;
   resolution: number;
   enabled: boolean;
   debounceMs?: number;
@@ -20,7 +22,7 @@ export function useBiomeSelectorPreview(options: {
   imageData: ImageData | null;
   loading: boolean;
 } {
-  const { nodes, edges, ranges, defaultBiome, resolution, enabled, debounceMs = 200 } = options;
+  const { nodes, edges, ranges, defaultBiome, resolution, enabled, debounceMs = 200, transitionDistance = 0 } = options;
   const [map, setMap] = useState<BiomeSelectorMapResult | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -63,8 +65,8 @@ export function useBiomeSelectorPreview(options: {
 
   const imageData = useMemo(() => {
     if (!map) return null;
-    return biomeSelectorMapToImageData(map, ranges, defaultBiome);
-  }, [map, ranges, defaultBiome]);
+    return biomeSelectorMapToImageData(map, ranges, defaultBiome, transitionDistance);
+  }, [map, ranges, defaultBiome, transitionDistance]);
 
   return { map, imageData, loading };
 }

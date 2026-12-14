@@ -231,6 +231,17 @@ Open, in rough order of size:
   of the numeric `Seed` raised Gum Bushlands from 93.73% to 95.07% and cut the
   mean surface difference from 10.3 to 6.9, so the override text is very likely
   the generator's root key. The table row above is the numeric seed run.
+- **Biome blending.** Measured on the five-colour tint world
+  (`DefaultTransitionDistance` 16): the neighbouring biome's share is about
+  0.48 on the border and falls in a straight line to nothing 8 blocks in, for
+  the tint (mixed by squared colour) and for the surface height alike. The rule
+  lives in `src/utils/biomeBlend.ts`. The report scores the columns it reaches
+  twice, as `nearBorderWithoutBlend` and `nearBorderWithBlend`: on every 8th
+  chunk of that world (16,762 columns) the block match goes from 96.51% to
+  99.26% and the mean surface difference from 11.2 blocks to 2.3. Only a
+  transition distance of 16 has been measured, and what
+  `MaxBiomeEdgeDistance` adds is not known. `TN_PARITY_EVERY=N` scores every
+  Nth chunk for a quick run.
 - **Caves.** For the tables here the `Graph` content is not evaluated (see `Graph` above).
   Set `TN_PARITY_CAVES=1` to carve the app's approximate network
   (`src/utils/density/caveGraph.ts`). On Debug_Kweebec that removes about

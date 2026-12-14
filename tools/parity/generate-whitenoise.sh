@@ -32,6 +32,12 @@ if ! command -v javac >/dev/null 2>&1; then
   exit 1
 fi
 
+# Java's classpath separator is ";" on Windows (Git Bash, MSYS, Cygwin) and ":" elsewhere.
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*) CP_SEP=";" ;;
+  *) CP_SEP=":" ;;
+esac
+
 BUILD_DIR="$(mktemp -d)"
 trap 'rm -rf "$BUILD_DIR"' EXIT
 
@@ -41,7 +47,7 @@ javac -nowarn -cp "$JAR" -d "$BUILD_DIR" "$HERE/WhiteNoiseParity.java"
 
 mkdir -p "$(dirname "$OUT_FILE")"
 echo "Sampling the real WhiteNoiseDensity..."
-java -cp "$JAR:$BUILD_DIR" com.hypixel.hytale.builtin.hytalegenerator.density.WhiteNoiseParity | tr -d '\r' > "$OUT_FILE"
+java -cp "$JAR$CP_SEP$BUILD_DIR" com.hypixel.hytale.builtin.hytalegenerator.density.WhiteNoiseParity | tr -d '\r' > "$OUT_FILE"
 
 echo "Wrote $OUT_FILE ($(wc -c < "$OUT_FILE" | tr -d ' ') bytes)"
 echo "Now run: pnpm vitest run src/utils/density/__tests__/whiteNoiseParity.test.ts"

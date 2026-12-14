@@ -8,14 +8,13 @@ import type { TerrainAutoFitYBounds } from "@/utils/terrainPreviewLevel";
 import type { BiomeMaterialConfig } from "@/utils/materialResolver";
 import {
   analyzeGraphPreviewFeatures,
-  graphHasCaveCarving,
   graphHasUndergroundCarving,
   suggestPreviewYLevel,
 } from "@/utils/graphPreviewFeatures";
 import { isTauriRuntime } from "@/utils/platform";
 import { scanVolumeSolidsBounds } from "@/utils/previewBoundsIpc";
 
-export { graphHasCaveCarving, graphHasUndergroundCarving };
+export { graphHasUndergroundCarving };
 
 // ---------------------------------------------------------------------------
 // Feature 1: Auto-fit Y Bounds — scan density grid after coarse pass
@@ -616,7 +615,6 @@ export function analyzeGraphDefaults(
 
   // Priority 1: BaseHeight terrain — probe surface crossings for tight Y band
   const terrainAutoFit = computeTerrainAutoFitYBounds(nodes, edges, contentFields, {
-    caveCarving,
     undergroundCarving: caveCarving,
     belowPad,
     useBaseY,
@@ -646,7 +644,7 @@ export function analyzeGraphDefaults(
   // Fallback when graph has ContentFields base but no BaseHeight node
   const terrainRef = resolveTerrainReferenceLevels(nodes, edges, contentFields, {
     belowPad,
-    caveCarving,
+    undergroundCarving: caveCarving,
     useBaseY,
   });
   if (terrainRef) {

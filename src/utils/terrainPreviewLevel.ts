@@ -353,8 +353,7 @@ export interface TerrainPreviewOptions {
   /** When true, anchor on ContentFields base Y instead of profile zero-crossing. */
   useBaseY?: boolean;
   belowPad?: number;
-  caveCarving?: boolean;
-  /** Alias for caveCarving — extends vertical search for voids / rivers. */
+  /** Extends the vertical search for voids and rivers. */
   undergroundCarving?: boolean;
   surfaceSample?: TerrainSurfaceSample | null;
 }
@@ -479,7 +478,7 @@ export function resolveTerrainReferenceLevels(
   const heightZeroDist = findHeightCurveZeroDistance(nodes, edges) ?? 0;
   const useBaseY = options?.useBaseY ?? false;
   const nominalSurfaceY = resolveNominalSurfaceY(referenceY, heightZeroDist, useBaseY);
-  const underground = options?.caveCarving ?? options?.undergroundCarving ?? false;
+  const underground = options?.undergroundCarving ?? false;
   const requestedBelow = options?.belowPad ?? (underground ? 80 : 50);
   const belowPad = effectiveBelowPad(nominalSurfaceY, bedrockY, requestedBelow);
   const { heightCurveMaxIn, noiseMargin } = estimateTerrainVerticalExtent(nodes, edges);
@@ -550,7 +549,6 @@ export function computeTerrainAutoFitYBounds(
   edges: Edge[],
   contentFields: Record<string, number>,
   options?: {
-    caveCarving?: boolean;
     undergroundCarving?: boolean;
     belowPad?: number;
     rangeMin?: number;
@@ -560,7 +558,7 @@ export function computeTerrainAutoFitYBounds(
   },
 ): TerrainAutoFitYBounds | null {
   const useBaseY = options?.useBaseY ?? false;
-  const underground = options?.caveCarving ?? options?.undergroundCarving ?? false;
+  const underground = options?.undergroundCarving ?? false;
   const belowPad = options?.belowPad ?? (underground ? 80 : 50);
   const sample = sampleTerrainSurfaceCrossings(nodes, edges, contentFields, {
     rootNodeId: options?.rootNodeId,
@@ -571,7 +569,7 @@ export function computeTerrainAutoFitYBounds(
     belowPad,
   });
   const ref = resolveTerrainReferenceLevels(nodes, edges, contentFields, {
-    caveCarving: underground,
+    undergroundCarving: underground,
     belowPad,
     surfaceSample: sample,
     useBaseY,

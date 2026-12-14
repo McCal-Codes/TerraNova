@@ -269,6 +269,10 @@ interface PreviewState {
   linkCameras3D: boolean;
   /** Compare panes share one color scale, so equal values get equal colors. */
   compareSharedScale: boolean;
+  /** Whether the settings inspector is open in split view. Starts closed: split is short on room. */
+  inspectorOpenSplit: boolean;
+  /** Whether the settings inspector is open when the preview has the whole panel. */
+  inspectorOpenFull: boolean;
 
   splitDirection: SplitDirection;
 
@@ -403,6 +407,7 @@ interface PreviewState {
   setCompareLoadingB: (loading: boolean) => void;
   setLinkCameras3D: (link: boolean) => void;
   setCompareSharedScale: (enabled: boolean) => void;
+  setInspectorOpen: (layout: "split" | "full", open: boolean) => void;
 
   setSplitDirection: (dir: SplitDirection) => void;
 
@@ -484,6 +489,8 @@ const PERSIST_MAP: Record<string, string> = {
   compareModeB: "tn-compareModeB",
   linkCameras3D: "tn-linkCameras3D",
   compareSharedScale: "tn-compareSharedScale",
+  inspectorOpenSplit: "tn-inspectorOpenSplit",
+  inspectorOpenFull: "tn-inspectorOpenFull",
   splitDirection: "tn-splitDirection",
   propPreviewMode: "tn-propPreviewMode",
   atmosphereSettings: "tn-atmosphereSettings",
@@ -603,6 +610,8 @@ function hydratePersistedState() {
     compareModeB: (getStored("tn-compareModeB") as PreviewMode | null) ?? "2d",
     linkCameras3D: getStoredBool("tn-linkCameras3D", true),
     compareSharedScale: getStoredBool("tn-compareSharedScale", true),
+    inspectorOpenSplit: getStoredBool("tn-inspectorOpenSplit", false),
+    inspectorOpenFull: getStoredBool("tn-inspectorOpenFull", true),
     splitDirection: (getStored("tn-splitDirection") as SplitDirection | null) ?? "horizontal",
     propPreviewMode: (() => {
       const v = getStored("tn-propPreviewMode");
@@ -980,6 +989,8 @@ export const usePreviewStore = create<PreviewState>((originalSet) => {
     setCompareModeB: (compareModeB) => persistedSet({ compareModeB }),
     setLinkCameras3D: (linkCameras3D) => persistedSet({ linkCameras3D }),
     setCompareSharedScale: (compareSharedScale) => persistedSet({ compareSharedScale }),
+    setInspectorOpen: (layout, open) =>
+      persistedSet(layout === "split" ? { inspectorOpenSplit: open } : { inspectorOpenFull: open }),
 
     setSplitDirection: (splitDirection) => persistedSet({ splitDirection }),
 

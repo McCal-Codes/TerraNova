@@ -38,8 +38,8 @@ import { PerformanceOverlay } from "@/components/dev/PerformanceOverlay";
 import { PreviewStatusOverlays } from "./PreviewStatusOverlays";
 import { PreviewApproximatedCallout } from "./PreviewApproximatedCallout";
 import { listApproximatedNodesOnPreviewPath } from "@/utils/graphDiagnostics";
-import { PreviewChrome } from "./PreviewChrome";
-import { PreviewControlsSidebar } from "./PreviewControlsSidebar";
+import { PreviewModeToolbar, PreviewToolbarTitle } from "./PreviewChrome";
+import { PreviewShell } from "./PreviewShell";
 import { usePreviewTarget } from "@/hooks/usePreviewTarget";
 import { getUniformSlicePreviewHint } from "@/utils/previewSliceHints";
 import { getPreviewTargetGuidance } from "@/utils/densityNoInlinePreview";
@@ -127,7 +127,7 @@ export function PreviewPanel() {
   const {
     mode, values, isLoading, previewError, showCrossSection, crossSectionLine, crossSectionProfileMode,
     show3DVolumeView, showThresholdView, mapStyle, isVoxelLoading, voxelError, voxelDensities,
-    isWorldLoading, worldError, voxelMeshData, viewMode,
+    isWorldLoading, worldError, voxelMeshData,
     prefabMeshData, texturedPrefabMesh, prefabTextureStats, isPrefabLoading, prefabError, prefabPath,
   } = usePreviewStore(
     useShallow((s) => ({
@@ -147,7 +147,6 @@ export function PreviewPanel() {
       isWorldLoading: s.isWorldLoading,
       worldError: s.worldError,
       voxelMeshData: s.voxelMeshData,
-      viewMode: s.viewMode,
       prefabMeshData: s.prefabMeshData,
       texturedPrefabMesh: s.texturedPrefabMesh,
       prefabTextureStats: s.prefabTextureStats,
@@ -191,18 +190,6 @@ export function PreviewPanel() {
   // view would just paint over them.
   const useThresholdedHeatmap = showThresholdView && mapStyle === "heat";
   const usgsTopoStyle = mapStyle === "usgs";
-
-  const isSplitMode = viewMode === "split";
-  const [controlsCollapsed, setControlsCollapsed] = useState(isSplitMode);
-
-  useEffect(() => {
-    setControlsCollapsed(isSplitMode);
-  }, [isSplitMode]);
-
-  const settingsOpen = !controlsCollapsed;
-  const setSettingsOpen = useCallback((open: boolean) => {
-    setControlsCollapsed(!open);
-  }, []);
 
   const { fidelityScore, minValue, maxValue, yLevel } = usePreviewStore(
     useShallow((s) => ({ fidelityScore: s.fidelityScore, minValue: s.minValue, maxValue: s.maxValue, yLevel: s.yLevel })),
@@ -251,43 +238,26 @@ export function PreviewPanel() {
 
   if (isMaterialContext) {
     return (
-      <div className="flex h-full flex-col overflow-hidden bg-tn-bg">
-        <PreviewChrome
-          settingsOpen={settingsOpen}
-          onSettingsOpenChange={setSettingsOpen}
-        />
-        <div className="flex min-h-0 flex-1 flex-row overflow-hidden">
-          <PreviewControlsSidebar
-            collapsed={controlsCollapsed}
-            onCollapsedChange={setControlsCollapsed}
-            ariaLabel="Material preview settings"
-          >
-            <MaterialPreviewControls settings={materialPreviewSettings} loading={materialPreview.loading} />
-          </PreviewControlsSidebar>
+      <PreviewShell
+        toolbar={<PreviewModeToolbar />}
+        inspectorLabel="Material preview settings"
+        inspector={<MaterialPreviewControls settings={materialPreviewSettings} loading={materialPreview.loading} />}
+        viewport={
           <div className="relative min-h-0 min-w-0 flex-1">
             <MaterialPreviewPanel settings={materialPreviewSettings} preview={materialPreview} />
           </div>
-        </div>
-      </div>
+        }
+      />
     );
   }
 
   if (isPropContext) {
     return (
-      <div className="flex h-full flex-col overflow-hidden bg-tn-bg">
-        <PreviewChrome
-          isPropContext
-          settingsOpen={settingsOpen}
-          onSettingsOpenChange={setSettingsOpen}
-        />
-        <div className="flex min-h-0 flex-1 flex-row overflow-hidden">
-          <PreviewControlsSidebar
-            collapsed={controlsCollapsed}
-            onCollapsedChange={setControlsCollapsed}
-            ariaLabel="Prop preview settings"
-          >
-            <PropPreviewControls canExport={isCanvasReady} onExport={handleExportPreview} />
-          </PreviewControlsSidebar>
+      <PreviewShell
+        toolbar={<PreviewToolbarTitle>Prop placement preview</PreviewToolbarTitle>}
+        inspectorLabel="Prop preview settings"
+        inspector={<PropPreviewControls canExport={isCanvasReady} onExport={handleExportPreview} />}
+        viewport={
           <div className="relative min-h-0 min-w-0 flex-1">
             <PreviewStatusOverlays
               loading={anyLoading && !hasData}
@@ -303,28 +273,22 @@ export function PreviewPanel() {
             {!anyError && <PropPreviewPanel />}
             <PerformanceOverlay />
           </div>
-        </div>
-      </div>
+        }
+      />
     );
   }
 
   return (
-    <div className="flex h-full flex-col overflow-hidden bg-tn-bg">
-      <PreviewChrome
-        settingsOpen={settingsOpen}
-        onSettingsOpenChange={setSettingsOpen}
-      />
-
-      <div className="flex min-h-0 min-w-0 flex-1 flex-row overflow-hidden">
-        <PreviewControlsSidebar
-          collapsed={controlsCollapsed}
-          onCollapsedChange={setControlsCollapsed}
-        >
+    <PreviewShell
+      toolbar={<PreviewModeToolbar />}
+      inspector={
+        <>
           <PreviewControls canExport={isCanvasReady} onExport={handleExportPreview} />
           {mode !== "voxel" && mode !== "world" && <StatisticsPanel />}
-        </PreviewControlsSidebar>
-
-        <div className="flex min-w-0 flex-1 flex-col min-h-0">
+        </>
+      }
+      viewport={
+        <>
           <div className="relative min-h-0 flex-1">
             <PreviewStatusOverlays
               loading={anyLoading && !hasData}
@@ -470,8 +434,8 @@ export function PreviewPanel() {
               ? <VerticalCrossSectionPlot />
               : <CrossSectionPlot />
           )}
-        </div>
-      </div>
-    </div>
+        </>
+      }
+    />
   );
 }

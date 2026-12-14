@@ -16,6 +16,7 @@ All notable changes to [TerraNova](https://github.com/McCal-Codes/TerraNova) are
 - **The biome selector map shows what it sampled.** The legend lists each range's share of the sampled map and adds the fallback biome when any of the map falls outside every range. The range table's percentage is labeled as band width, which is a different number.
 - **World preview names its data source in the viewport**, so saved, mixed and synthetic terrain can be told apart with the controls collapsed.
 - **Compare names nodes instead of showing ids.** Nodes of the same type are numbered, comments and frames are left out, and a pane whose node was deleted goes back to "Select node".
+- **One preview frame for every context.** Density, material and prop previews share one shell. Whether the settings panel is open is remembered separately for split and full preview, and survives switching between them. When the preview is too narrow to dock the settings, they open as a drawer and focus returns to the Settings button on close.
 
 ### Layout
 

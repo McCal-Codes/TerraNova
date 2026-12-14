@@ -28,6 +28,7 @@ import { useSettingsStore } from "@/stores/settingsStore";
 import { DevToolsPanel } from "@/components/dev/DevToolsPanel";
 import { ChromeIconButton, SegmentTabBar } from "@/components/ui/editorChrome";
 import { safeStoredJson } from "@/utils/safeLocalStorage";
+import { useElementWidth } from "@/hooks/useElementWidth";
 import {
   fitPanelWidths,
   maxPanelWidth,
@@ -300,16 +301,7 @@ export function PanelLayout() {
     : rightWidth;
 
   // Measure the row so the side panels can give way before the editor is crushed.
-  const [containerWidth, setContainerWidth] = useState(0);
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-    setContainerWidth(el.clientWidth);
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => setContainerWidth(el.clientWidth));
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
+  const containerWidth = useElementWidth(containerRef);
 
   const fit = fitPanelWidths({
     containerWidth,

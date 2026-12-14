@@ -4,9 +4,9 @@
 # Requires a local Hytale install and a JDK. The generated fixture is committed,
 # so contributors without the game can still run the parity test.
 #
-#   ./tools/parity/generate.sh [path/to/HytaleServer.jar]
+#   ./tools/parity/generate-whitenoise.sh [path/to/HytaleServer.jar]
 #
-# Default jar location is the macOS pre-release patchline. Override by passing a
+# Default jar location is the macOS release patchline. Override by passing a
 # path, or by setting HYTALE_SERVER_JAR.
 
 set -euo pipefail
@@ -15,7 +15,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$HERE/../.." && pwd)"
 OUT_FILE="$REPO_ROOT/src/utils/density/__tests__/fixtures/whiteNoiseParity.json"
 
-DEFAULT_JAR="$HOME/Library/Application Support/Hytale/install/pre-release/package/game/latest/Server/HytaleServer.jar"
+DEFAULT_JAR="$HOME/Library/Application Support/Hytale/install/release/package/game/latest/Server/HytaleServer.jar"
 JAR="${1:-${HYTALE_SERVER_JAR:-$DEFAULT_JAR}}"
 
 if [[ ! -f "$JAR" ]]; then
@@ -41,7 +41,7 @@ javac -nowarn -cp "$JAR" -d "$BUILD_DIR" "$HERE/WhiteNoiseParity.java"
 
 mkdir -p "$(dirname "$OUT_FILE")"
 echo "Sampling the real WhiteNoiseDensity..."
-java -cp "$JAR:$BUILD_DIR" com.hypixel.hytale.builtin.hytalegenerator.density.WhiteNoiseParity > "$OUT_FILE"
+java -cp "$JAR:$BUILD_DIR" com.hypixel.hytale.builtin.hytalegenerator.density.WhiteNoiseParity | tr -d '\r' > "$OUT_FILE"
 
 echo "Wrote $OUT_FILE ($(wc -c < "$OUT_FILE" | tr -d ' ') bytes)"
 echo "Now run: pnpm vitest run src/utils/density/__tests__/whiteNoiseParity.test.ts"

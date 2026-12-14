@@ -64,6 +64,18 @@ export function AboutPanel({
           </a>
           .
         </p>
+        <p className="text-[11px] leading-relaxed text-tn-text-muted">
+          <a
+            href="https://docs.hytale.com/hytale-generator/"
+            className={`text-tn-accent hover:opacity-80 ${focusRing}`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Hypixel Studios
+          </a>
+          {" "}provides the Hytale WorldGen V2 documentation, game assets, and server used to verify
+          TerraNova’s compatibility and previews.
+        </p>
       </section>
 
       <section aria-labelledby="about-legal" className="flex flex-col gap-2">

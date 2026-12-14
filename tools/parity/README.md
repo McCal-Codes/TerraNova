@@ -34,6 +34,12 @@ Regenerate:
 Consumed by `fbmParity.test.ts`, `noiseDefaultsParity.test.ts`, `seedChain.test.ts`,
 and `cellNoiseParity.test.ts` (skipped — see below).
 
+### WhiteNoise
+
+`WhiteNoiseParity.java` and `generate-whitenoise.sh` pin the WhiteNoise fixture
+to the Hytale 0.8.1 release JAR. The 0.8.1 sample set records both the positional
+hash and the density value at 1,080 points across five seeds.
+
 ## 2. Whole-graph parity — blocked
 
 `GraphParity.java` decodes real worldgen JSON with the game's **own codecs**, builds

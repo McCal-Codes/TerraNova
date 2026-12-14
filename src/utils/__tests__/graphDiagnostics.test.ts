@@ -35,6 +35,31 @@ describe("analyzeGraph — empty graph", () => {
   });
 });
 
+describe("analyzeGraph — Hytale channel compatibility", () => {
+  it("reports retired worldgen nodes without treating them as removable legacy nodes", () => {
+    const nodes = [
+      makeNode("mesh", "Position:Mesh2D"),
+      makeNode("offset", "Position:Offset"),
+      makeNode("old-offset", "Offset"),
+      makeNode("cube", "Cube"),
+    ];
+    const diagnostics = analyzeGraph(nodes, [], null, "release");
+
+    expect(diagnostics.filter((d) => d.code === "retired-worldgen-node").map((d) => d.nodeId))
+      .toEqual(["mesh", "old-offset"]);
+    expect(diagnostics.filter((d) => d.code === "legacy-node" || d.code === "prerelease-node"))
+      .toEqual([]);
+  });
+
+  it("warns about prerelease retirements only for the prerelease channel", () => {
+    const nodes = [makeNode("depth", "Material:DownwardDepth")];
+    expect(analyzeGraph(nodes, [], null, "release"))
+      .not.toContainEqual(expect.objectContaining({ code: "retired-worldgen-node" }));
+    expect(analyzeGraph(nodes, [], null, "pre-release"))
+      .toContainEqual(expect.objectContaining({ code: "retired-worldgen-node", nodeId: "depth" }));
+  });
+});
+
 describe("computePreviewFidelityScore", () => {
   it("ignores density nodes not on the preview path", () => {
     const nodes: Node[] = [

@@ -4,7 +4,16 @@ All notable changes to [TerraNova](https://github.com/McCal-Codes/TerraNova) are
 
 ## Unreleased
 
-_Next build's changes go here._
+### Hytale 0.8.1 compatibility
+
+- **WhiteNoise matches Hytale 0.8.1.** The positional hash changed in the release server, and the preview now matches all 1,080 samples taken from the 0.8.1 JAR. Previews of projects authored against Update 6 can look different for the same seed.
+- **Retired nodes are flagged, not deleted.** The 24 node types removed since Update 6 (and five more in the Update 9 prerelease) get a warning in existing graphs and no longer appear in the palette or Quick Add.
+- **The palette and Quick Add follow the asset channel.** Both use the same rule, so a prerelease-only node such as `PropDistribution:VerticalBound` is offered only on the pre-release channel.
+
+### Settings
+
+- **Assets** names the active channel, reports a failed read instead of showing nothing, and ignores a stale result when you switch sources mid-check. The pre-release source is now picked as an `Assets.zip` file.
+- **About** credits Hypixel Studios for the WorldGen V2 documentation, assets and server used to verify compatibility and previews.
 
 ## [0.1.8-alpha.6] — 2026-09-01 — Closed alpha
 

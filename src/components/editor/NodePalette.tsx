@@ -16,7 +16,7 @@ import {
 } from "@/schema/densitySubcategories";
 import type { DensityType } from "@/schema/density";
 import { isBridgeNode } from "@/data/bridgeRegistry";
-import { isPaletteTypeKeyVisible, isPrereleaseTypeKey } from "@/nodes/shared/legacyTypes";
+import { canCreateWorldgenNode, isPrereleaseTypeKey } from "@/nodes/shared/legacyTypes";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { resolveNodeTypeKey } from "@/utils/nodeTypeKeys";
 import { safeStoredJson } from "@/utils/safeLocalStorage";
@@ -259,26 +259,22 @@ export function NodePalette() {
 
   const visibleDefaults = useMemo(() => ALL_DEFAULTS.filter((e) => {
     const key = resolveNodeTypeKey(e);
-    if (!isTypeVisible(e.type) || !isPaletteTypeKeyVisible(key)) return false;
-    // Prerelease nodes are hidden on the release channel
-    if (isPrereleaseTypeKey(key) && channel !== "pre-release") return false;
-    return true;
+    return isTypeVisible(e.type) && canCreateWorldgenNode(key, channel);
   }), [isTypeVisible, channel]);
   const grouped = useMemo(() => groupByCategory(visibleDefaults), [visibleDefaults]);
   const hasSearch = search.trim().length > 0;
 
-  // Filter snippets by search (name or description)
-  const filteredSnippets = hasSearch
-    ? ALL_PALETTE_SNIPPETS.filter((s) => {
-        const lq = search.trim().toLowerCase();
-        return (
-          s.name.toLowerCase().includes(lq)
-          || s.description.toLowerCase().includes(lq)
-          || s.category.toLowerCase().includes(lq)
-          || (s.tags?.some((tag) => tag.toLowerCase().includes(lq)) ?? false)
-        );
-      })
-    : ALL_PALETTE_SNIPPETS;
+  const filteredSnippets = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return ALL_PALETTE_SNIPPETS.filter((snippet) =>
+      snippet.nodes.every((node) => canCreateWorldgenNode(node.type, channel))
+      && (!query
+        || snippet.name.toLowerCase().includes(query)
+        || snippet.description.toLowerCase().includes(query)
+        || snippet.category.toLowerCase().includes(query)
+        || (snippet.tags?.some((tag) => tag.toLowerCase().includes(query)) ?? false)),
+    );
+  }, [search, channel]);
 
   // Group snippets by category
   const groupedSnippets = useMemo(() => filteredSnippets.reduce((acc, snippet) => {

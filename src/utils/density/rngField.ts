@@ -1,10 +1,7 @@
 /**
  * V2's positional hash (`rng.RngField` / `rng.Rng`), and the `WhiteNoise`
- * density node built on it. New in Update 6.
- *
- * Transcribed from the shipped `HytaleServer.jar` bytecode rather than guessed,
- * and pinned by tools/parity/WhiteNoiseParity.java. Every constant below is
- * load-bearing: change one and the terrain changes.
+ * density node built on it. The release 0.8.1 implementation is pinned by
+ * tools/parity/WhiteNoiseParity.java.
  */
 
 import { JavaRandom } from "./javaRandom";
@@ -23,9 +20,12 @@ export function floatToRawIntBits(value: number): number {
   return F32.getInt32(0);
 }
 
-/** `Integer.rotateLeft(value, 1)`. */
-function rotateLeft1(value: number): number {
-  return ((value << 1) | (value >>> 31)) | 0;
+/** Mix the float32 coordinate bits with the MurmurHash3 32-bit finalizer. */
+function mixCoordinate(value: number): number {
+  const bits = floatToRawIntBits(value);
+  const first = Math.imul(bits ^ (bits >>> 16), 0x85ebca6b);
+  const second = Math.imul(first ^ (first >>> 13), 0xc2b2ae35);
+  return second ^ (second >>> 16);
 }
 
 /** `Rng.getRandomInt(seed, value)`. */
@@ -55,16 +55,11 @@ export function rngMix(seed: number, x: number, y: number, z: number): number {
  * an approximation on our side.
  */
 export function rngFieldGet3D(seed: number, x: number, y: number, z: number): number {
-  return rngMix(
-    seed,
-    rotateLeft1(floatToRawIntBits(x)),
-    rotateLeft1(floatToRawIntBits(y)),
-    rotateLeft1(floatToRawIntBits(z)),
-  );
+  return rngMix(seed, mixCoordinate(x), mixCoordinate(y), mixCoordinate(z));
 }
 
 /**
- * `WhiteNoiseDensity.process()` — uniform in [-1, 1], deterministic per
+ * `WhiteNoiseDensity.evaluate()` — uniform in [-1, 1], deterministic per
  * position.
  *
  * The engine seeds a fresh random from the positional hash and takes a single

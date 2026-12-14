@@ -8,6 +8,7 @@ import {
   livePlayerPositionSourceLabel,
 } from "@/utils/livePlayerTracking";
 import { bridgePositionSourceHint } from "@/utils/bridgeDiscovery";
+import { describeWorldDataSource } from "@/utils/worldDataSource";
 
 export function ControlsWorld() {
   const worldCenterX = usePreviewStore((s) => s.worldCenterX);
@@ -48,7 +49,7 @@ export function ControlsWorld() {
       s.serverStatus?.bridge_mode === "sidecar" ||
       s.serverStatus?.bridge_version?.includes("sidecar") === true,
   );
-  const worldDataSource = usePreviewStore((s) => s.worldDataSource);
+  const sourceInfo = describeWorldDataSource(usePreviewStore((s) => s.worldDataSource));
   const worldBlockColorStats = usePreviewStore((s) => s.worldBlockColorStats);
   const worldLivePlayer = usePreviewStore((s) => s.worldLivePlayer);
   const showWorldPlayerMarker = usePreviewStore((s) => s.showWorldPlayerMarker);
@@ -106,22 +107,9 @@ export function ControlsWorld() {
         </p>
       )}
 
-      {bridgeConnected && worldDataSource && (
-        <p
-          className={`text-[10px] leading-snug ${
-            worldDataSource === "save"
-              ? "text-emerald-400"
-              : worldDataSource === "mixed"
-                ? "text-amber-400"
-                : "text-amber-400"
-          }`}
-        >
-          Terrain:{" "}
-          {worldDataSource === "save"
-            ? "saved chunks from disk"
-            : worldDataSource === "mixed"
-              ? "mix of saved + synthetic chunks"
-              : "synthetic fallback (not on disk yet)"}
+      {bridgeConnected && sourceInfo && (
+        <p className={`text-[10px] leading-snug ${sourceInfo.fromSave ? "text-emerald-400" : "text-amber-400"}`}>
+          Terrain: {sourceInfo.detail}
         </p>
       )}
 

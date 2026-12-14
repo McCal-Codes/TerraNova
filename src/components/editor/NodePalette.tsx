@@ -563,10 +563,10 @@ export function NodePalette() {
                                     />
                                     <span className="truncate flex-1">{entryDisplayName}</span>
                                     {isPrerelease && (
-                                      <span className="text-[8px] font-bold px-1 py-px rounded leading-none shrink-0" style={{ backgroundColor: "#0e7490", color: "#fff" }}>PRE</span>
+                                      <span className="text-[10px] font-bold px-1 py-px rounded leading-none shrink-0" style={{ backgroundColor: "#0e7490", color: "#fff" }}>PRE</span>
                                     )}
                                     {isBridgeNode(entry.type) && (
-                                      <span className="text-[9px] text-tn-text-muted opacity-60 shrink-0">⇄</span>
+                                      <span className="text-[10px] text-tn-text-muted opacity-60 shrink-0">⇄</span>
                                     )}
                                   </button>
                                 );
@@ -602,10 +602,10 @@ export function NodePalette() {
                         />
                         <span className="truncate flex-1">{entryDisplayName}</span>
                         {isPrerelease && (
-                          <span className="text-[8px] font-bold px-1 py-px rounded leading-none shrink-0" style={{ backgroundColor: "#0e7490", color: "#fff" }}>PRE</span>
+                          <span className="text-[10px] font-bold px-1 py-px rounded leading-none shrink-0" style={{ backgroundColor: "#0e7490", color: "#fff" }}>PRE</span>
                         )}
                         {isBridgeNode(entry.type) && (
-                          <span className="text-[9px] text-tn-text-muted opacity-60 shrink-0">⇄</span>
+                          <span className="text-[10px] text-tn-text-muted opacity-60 shrink-0">⇄</span>
                         )}
                       </button>
                     );

@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { focusRing } from "@/components/ui/settingsPrimitives";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Loader2 } from "lucide-react";
 import { useEditorStore } from "@/stores/editorStore";
 import { useBiomeSelectorPreview } from "@/hooks/useBiomeSelectorPreview";
 import { previewCalloutClasses, previewHudChipActiveClass, previewHudChipClass } from "@/components/ui/surfaceStyles";
 import { biomeColor } from "@/utils/biomeRangeColors";
-import { estimateCoveragePercent, validateBiomeRanges } from "@/utils/biomeRangeDomain";
-import { biomeAtMapPixel } from "@/utils/biomeSelectorPreview";
+import { validateBiomeRanges } from "@/utils/biomeRangeDomain";
+import { biomeAtMapPixel, formatSharePercent, sampledBiomeShare } from "@/utils/biomeSelectorPreview";
 
 const RESOLUTIONS = [32, 64, 128] as const;
 
@@ -15,6 +16,7 @@ export function BiomeSelectorMapPanel() {
   const biomeRanges = useEditorStore((s) => s.biomeRanges);
   const noiseRangeConfig = useEditorStore((s) => s.noiseRangeConfig);
   const setSelectedBiomeIndex = useEditorStore((s) => s.setSelectedBiomeIndex);
+  const selectedBiomeIndex = useEditorStore((s) => s.selectedBiomeIndex);
 
   const [resolution, setResolution] = useState<(typeof RESOLUTIONS)[number]>(64);
   const [tooltip, setTooltip] = useState<string | null>(null);
@@ -31,6 +33,12 @@ export function BiomeSelectorMapPanel() {
     resolution,
     enabled: biomeRanges.length > 0 && nodes.length > 0,
   });
+
+  const defaultBiome = noiseRangeConfig?.DefaultBiome ?? "";
+  const shares = useMemo(
+    () => (map ? sampledBiomeShare(map, biomeRanges, defaultBiome) : null),
+    [map, biomeRanges, defaultBiome],
+  );
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -78,6 +86,7 @@ export function BiomeSelectorMapPanel() {
             key={res}
             type="button"
             onClick={() => setResolution(res)}
+            aria-pressed={resolution === res}
             className={resolution === res ? previewHudChipActiveClass : previewHudChipClass}
           >
             {res}×{res}
@@ -88,7 +97,7 @@ export function BiomeSelectorMapPanel() {
       <div className="relative aspect-square max-h-40 w-full overflow-hidden rounded border border-tn-border bg-black/30">
         {loading && (
           <div className="absolute inset-0 flex items-center justify-center bg-tn-panel/80">
-            <Loader2 className="h-4 w-4 animate-spin text-tn-text-muted" />
+            <Loader2 className="h-4 w-4 animate-spin text-tn-text-muted motion-reduce:animate-none" aria-label="Sampling the selector" />
           </div>
         )}
         {!loading && !imageData && (
@@ -105,20 +114,50 @@ export function BiomeSelectorMapPanel() {
         />
       </div>
 
-      {tooltip && <p className="font-mono text-[10px] text-tn-text-muted">{tooltip}</p>}
+      <p className="min-h-4 font-mono text-[11px] text-tn-text-muted" aria-live="polite">{tooltip}</p>
 
-      {biomeRanges.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {biomeRanges.map((r) => (
-            <div key={r.Biome} className="flex items-center gap-1 text-[9px] text-tn-text-muted">
-              <span
-                className="h-2 w-2 shrink-0 rounded-sm"
-                style={{ backgroundColor: biomeColor(r.Biome) }}
-              />
-              <span className="max-w-[80px] truncate">{r.Biome}</span>
-              <span className="tabular-nums">{estimateCoveragePercent(r).toFixed(0)}%</span>
-            </div>
-          ))}
+      {shares && shares.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <p className="text-[10px] uppercase tracking-wider text-tn-text-muted">Share of sampled map</p>
+          <ul className="flex flex-wrap gap-x-2 gap-y-1">
+            {shares.map((s) => {
+              const name = s.isFallback
+                ? s.biome ? `Fallback (${s.biome})` : "No biome (no fallback set)"
+                : s.biome;
+              const entry = (
+                <>
+                  <span
+                    className={`h-3 w-3 shrink-0 rounded-sm ${s.isFallback ? "outline-dashed outline-1 outline-offset-1 outline-tn-text-muted" : ""}`}
+                    style={{ backgroundColor: biomeColor(s.biome || "default") }}
+                    aria-hidden
+                  />
+                  <span className="min-w-0 truncate" title={name}>{name}</span>
+                  <span className="shrink-0 tabular-nums text-tn-text">{formatSharePercent(s.share)}</span>
+                </>
+              );
+              const rowClass = "flex min-h-6 max-w-full items-center gap-1.5 rounded px-1.5 py-0.5 text-[11px] text-tn-text-muted";
+              return (
+                <li key={s.isFallback ? "__fallback__" : s.index} className="min-w-0 max-w-full">
+                  {s.index === null ? (
+                    <div className={rowClass}>{entry}</div>
+                  ) : (
+                    // Same action as clicking that biome on the map, reachable by keyboard.
+                    <button
+                      type="button"
+                      onClick={() => setSelectedBiomeIndex(s.index)}
+                      aria-pressed={selectedBiomeIndex === s.index}
+                      title={`Select the ${name} range`}
+                      className={`${rowClass} hover:bg-white/5 hover:text-tn-text ${focusRing} ${
+                        selectedBiomeIndex === s.index ? "bg-white/10 text-tn-text" : ""
+                      }`}
+                    >
+                      {entry}
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
         </div>
       )}
     </div>

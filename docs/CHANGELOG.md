@@ -10,6 +10,24 @@ All notable changes to [TerraNova](https://github.com/McCal-Codes/TerraNova) are
 - **Retired nodes are flagged, not deleted.** The 24 node types removed since Update 6 (and five more in the Update 9 prerelease) get a warning in existing graphs and no longer appear in the palette or Quick Add.
 - **The palette and Quick Add follow the asset channel.** Both use the same rule, so a prerelease-only node such as `PropDistribution:VerticalBound` is offered only on the pre-release channel.
 
+### Preview
+
+- **Compare uses one color scale.** Equal values now get the same color in both panes, and each pane shows the scale it is drawn on. "Shared color scale" in Compare settings turns it off when you want each pane stretched over its own range.
+- **The biome selector map shows what it sampled.** The legend lists each range's share of the sampled map and adds the fallback biome when any of the map falls outside every range. The range table's percentage is labeled as band width, which is a different number.
+- **World preview names its data source in the viewport**, so saved, mixed and synthetic terrain can be told apart with the controls collapsed.
+- **Compare names nodes instead of showing ids.** Nodes of the same type are numbered, comments and frames are left out, and a pane whose node was deleted goes back to "Select node".
+
+### Layout
+
+- **Side panels give way before the editor does.** In a narrow window the Nodes and Properties panels shrink toward their minimum, then the right panel folds to its rail, so the editor keeps a usable width. Chosen widths return when the window widens.
+- **The editor toolbar folds to icons** when its labels no longer fit, instead of being cut off at the right edge.
+
+### Accessibility
+
+- Spinners hold still under the system's reduced-motion setting, and camera preset buttons jump straight to the view.
+- Dropdowns and preview canvases have names for screen readers; the biome legend selects a range from the keyboard.
+- Text smaller than 10px is gone.
+
 ### Settings
 
 - **Assets** names the active channel, reports a failed read instead of showing nothing, and ignores a stale result when you switch sources mid-check. The pre-release source is now picked as an `Assets.zip` file.

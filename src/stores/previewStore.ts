@@ -267,6 +267,8 @@ interface PreviewState {
   compareLoadingA: boolean;
   compareLoadingB: boolean;
   linkCameras3D: boolean;
+  /** Compare panes share one color scale, so equal values get equal colors. */
+  compareSharedScale: boolean;
 
   splitDirection: SplitDirection;
 
@@ -400,6 +402,7 @@ interface PreviewState {
   setCompareLoadingA: (loading: boolean) => void;
   setCompareLoadingB: (loading: boolean) => void;
   setLinkCameras3D: (link: boolean) => void;
+  setCompareSharedScale: (enabled: boolean) => void;
 
   setSplitDirection: (dir: SplitDirection) => void;
 
@@ -480,6 +483,7 @@ const PERSIST_MAP: Record<string, string> = {
   compareModeA: "tn-compareModeA",
   compareModeB: "tn-compareModeB",
   linkCameras3D: "tn-linkCameras3D",
+  compareSharedScale: "tn-compareSharedScale",
   splitDirection: "tn-splitDirection",
   propPreviewMode: "tn-propPreviewMode",
   atmosphereSettings: "tn-atmosphereSettings",
@@ -598,6 +602,7 @@ function hydratePersistedState() {
     compareModeA: (getStored("tn-compareModeA") as PreviewMode | null) ?? "2d",
     compareModeB: (getStored("tn-compareModeB") as PreviewMode | null) ?? "2d",
     linkCameras3D: getStoredBool("tn-linkCameras3D", true),
+    compareSharedScale: getStoredBool("tn-compareSharedScale", true),
     splitDirection: (getStored("tn-splitDirection") as SplitDirection | null) ?? "horizontal",
     propPreviewMode: (() => {
       const v = getStored("tn-propPreviewMode");
@@ -974,6 +979,7 @@ export const usePreviewStore = create<PreviewState>((originalSet) => {
     setCompareModeA: (compareModeA) => persistedSet({ compareModeA }),
     setCompareModeB: (compareModeB) => persistedSet({ compareModeB }),
     setLinkCameras3D: (linkCameras3D) => persistedSet({ linkCameras3D }),
+    setCompareSharedScale: (compareSharedScale) => persistedSet({ compareSharedScale }),
 
     setSplitDirection: (splitDirection) => persistedSet({ splitDirection }),
 

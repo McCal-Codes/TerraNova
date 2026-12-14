@@ -139,3 +139,55 @@ export function biomeAtMapPixel(
   const biome = index !== null ? ranges[index].Biome : resolveBiomeAt(noise, ranges, defaultBiome);
   return { biome, noise, index };
 }
+
+export interface SampledBiomeShare {
+  /** Index into `ranges`, or null for pixels no range claimed. */
+  index: number | null;
+  biome: string;
+  /** Fraction of sampled pixels, 0..1. */
+  share: number;
+  isFallback: boolean;
+}
+
+/**
+ * How much of the sampled map each range actually covers.
+ *
+ * This is a different number from a range's band width on the selector axis:
+ * a wide band the noise rarely reaches covers little of the map, and pixels
+ * outside every band go to the fallback (`DefaultBiome`). Returns one entry
+ * per range in order, then a fallback entry when any pixel is unclaimed.
+ */
+export function sampledBiomeShare(
+  map: Pick<BiomeSelectorMapResult, "biomeIndices">,
+  ranges: Pick<BiomeRangeEntry, "Biome">[],
+  defaultBiome: string,
+): SampledBiomeShare[] {
+  const total = map.biomeIndices.length;
+  const counts = new Array<number>(ranges.length).fill(0);
+  let fallback = 0;
+  for (let i = 0; i < total; i++) {
+    const idx = map.biomeIndices[i];
+    if (idx >= 0 && idx < ranges.length) counts[idx]++;
+    else fallback++;
+  }
+
+  const shares: SampledBiomeShare[] = ranges.map((r, index) => ({
+    index,
+    biome: r.Biome,
+    share: total > 0 ? counts[index] / total : 0,
+    isFallback: false,
+  }));
+  if (fallback > 0) {
+    shares.push({ index: null, biome: defaultBiome, share: fallback / total, isFallback: true });
+  }
+  return shares;
+}
+
+/** A share as a label: "0%" only when it is exactly zero, "<1%" for a sliver. */
+export function formatSharePercent(share: number): string {
+  if (share <= 0) return "0%";
+  const pct = share * 100;
+  if (pct < 1) return "<1%";
+  if (pct > 99 && share < 1) return ">99%";
+  return `${Math.round(pct)}%`;
+}

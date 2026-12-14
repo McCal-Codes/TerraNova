@@ -103,12 +103,17 @@ export function RootDock() {
               boxShadow: `0 0 6px rgba(139,68,80,0.5)`,
             }}
           />
-          <div className="flex flex-col items-start cursor-pointer" onClick={handleNavigate}>
+          <button
+            type="button"
+            className="flex flex-col items-start rounded text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tn-accent"
+            onClick={handleNavigate}
+            title="Go to Root node"
+          >
             <span className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: ROOT_COLOR }}>
               Root
             </span>
             <span className="text-xs text-tn-text leading-tight">{displayName}</span>
-          </div>
+          </button>
           {/* Collapse button */}
           <button
             onClick={handleToggle}

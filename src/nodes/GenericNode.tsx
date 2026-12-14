@@ -109,7 +109,7 @@ export const GenericNode = memo(function GenericNode({ selected, id, ...props }:
         <span className="flex-1 min-w-0 truncate">{typeName}</span>
         {inspectorNote && (
           <span
-            className="shrink-0 px-1 py-px rounded text-[8px] font-bold leading-none"
+            className="shrink-0 px-1 py-px rounded text-[10px] font-bold leading-none"
             style={{ backgroundColor: "rgba(251, 191, 36, 0.35)", color: "#fde68a" }}
             title={inspectorNote}
           >

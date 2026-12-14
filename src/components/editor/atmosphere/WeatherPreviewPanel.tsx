@@ -191,7 +191,7 @@ export function WeatherPreviewPanel({
                     background: `linear-gradient(to bottom, ${interpolateColorAtHour(doc.SkyTopColors, hour)}, ${interpolateColorAtHour(doc.SkyBottomColors, hour)})`,
                   }}
                 />
-                <p className="py-1 text-center text-[9px] font-mono text-tn-text-muted">{hour}</p>
+                <p className="py-1 text-center text-[10px] font-mono text-tn-text-muted">{hour}</p>
               </button>
             ))}
           </div>

@@ -33,7 +33,7 @@ export function PreviewControlsSidebar({
         >
           <ChevronRight className={chromeIconClass} strokeWidth={2} aria-hidden />
           <span
-            className="text-[9px] font-medium uppercase tracking-wider [writing-mode:vertical-rl] rotate-180"
+            className="text-[10px] font-medium uppercase tracking-wider [writing-mode:vertical-rl] rotate-180"
             aria-hidden
           >
             Settings

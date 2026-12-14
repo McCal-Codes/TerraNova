@@ -32,6 +32,11 @@ type ToolbarButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   icon?: ReactNode;
 };
 
+/** Marks a toolbar button's text so a crowded toolbar can hide it. */
+export const toolbarLabelClass = "tn-toolbar-label";
+/** Put on a toolbar row to hide its button text. */
+export const toolbarCompactClass = "[&_.tn-toolbar-label]:hidden";
+
 export function ToolbarButton({
   active = false,
   icon,
@@ -55,7 +60,8 @@ export function ToolbarButton({
       {...props}
     >
       {icon}
-      {children}
+      {/* A toolbar that is out of room hides these and keeps the icons. */}
+      <span className={toolbarLabelClass}>{children}</span>
     </button>
   );
 }

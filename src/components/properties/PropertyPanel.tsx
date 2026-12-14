@@ -743,7 +743,7 @@ export function PropertyPanel() {
       {helpMode && (
         <div className="text-[10px] px-2 py-1.5 rounded border bg-tn-accent/10 border-tn-accent/30 text-tn-accent flex items-center gap-1.5">
           <span className="font-bold">?</span>
-          <span>Help mode active — click any field for extended docs. Press <kbd className="px-1 py-0.5 bg-tn-accent/20 rounded text-[9px]">?</kbd> to exit.</span>
+          <span>Help mode active — click any field for extended docs. Press <kbd className="px-1 py-0.5 bg-tn-accent/20 rounded text-[10px]">?</kbd> to exit.</span>
         </div>
       )}
 
@@ -1724,6 +1724,7 @@ function EnvironmentDelimitersField({
                   }`}
                 />
                 <select
+                  aria-label="Provider type"
                   value={selectedTypeValue}
                   onChange={(event) => {
                     if (!isDelimiterEnvironmentProviderType(event.target.value)) return;

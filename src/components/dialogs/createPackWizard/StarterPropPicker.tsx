@@ -132,6 +132,7 @@ export function StarterPropPicker({ value, onChange }: StarterPropPickerProps) {
     >
       <div className="flex flex-col gap-3">
         <select
+          aria-label="Starter prop source"
           value={mode}
           onChange={(e) => handleModeChange(e.target.value as PickMode)}
           className={wizardSelectClass}
@@ -145,6 +146,7 @@ export function StarterPropPicker({ value, onChange }: StarterPropPickerProps) {
         {mode === "suggested" && (
           <div className="space-y-1.5">
             <select
+              aria-label="Suggested prefab"
               value={suggestedId}
               onChange={(e) => handleSuggestedChange(e.target.value)}
               className={wizardSelectClass}

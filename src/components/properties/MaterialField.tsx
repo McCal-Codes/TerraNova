@@ -131,6 +131,7 @@ export function MaterialField({ label, value, description, onChange, onBlur }: M
 
         {/* Category filter */}
         <select
+          aria-label="Material category"
           value={category}
           onChange={e => setCategory(e.target.value)}
           className="px-1 py-1 text-xs rounded border border-tn-border bg-tn-bg text-tn-text focus:outline-none focus:border-tn-accent/60 transition-colors"

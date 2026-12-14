@@ -27,7 +27,7 @@ function HudPanel({
       aria-live={live ? "polite" : undefined}
       className={`${panelSurface} min-w-0 px-3 py-2 ${className}`}
     >
-      <h3 className="mb-1.5 border-b border-[#c4b89a]/60 pb-1 font-serif text-[9px] font-semibold uppercase tracking-[0.12em] text-[#5c3d1e]">
+      <h3 className="mb-1.5 border-b border-[#c4b89a]/60 pb-1 font-serif text-[10px] font-semibold uppercase tracking-[0.12em] text-[#5c3d1e]">
         {title}
       </h3>
       {children}
@@ -57,7 +57,7 @@ function MetaList({ children, className = "" }: { children: ReactNode; className
 function NorthArrow() {
   return (
     <div className="flex shrink-0 flex-col items-center gap-0.5" role="img" aria-label="North up">
-      <span className="font-serif text-[9px] font-bold leading-none text-[#4a3728]">N</span>
+      <span className="font-serif text-[10px] font-bold leading-none text-[#4a3728]">N</span>
       <svg width="18" height="20" viewBox="0 0 18 20" aria-hidden>
         <path
           d="M9 1 L15 17 L9 13 L3 17 Z"
@@ -195,7 +195,7 @@ export function TopoMapHud({
                   <div className="h-full flex-1 bg-[#faf6eb]" />
                 </div>
                 <div
-                  className="mt-1 flex justify-between font-mono text-[9px] tabular-nums text-[#4a3728]/80"
+                  className="mt-1 flex justify-between font-mono text-[10px] tabular-nums text-[#4a3728]/80"
                   style={{ width: scaleBarPx }}
                 >
                   <span>0</span>
@@ -214,12 +214,12 @@ export function TopoMapHud({
               role="img"
               aria-label="Hypsometric tint from low to high density"
             >
-              <span className="shrink-0 font-mono text-[9px] text-[#4a3728]/70">low</span>
+              <span className="shrink-0 font-mono text-[10px] text-[#4a3728]/70">low</span>
               <div
                 className="h-2.5 min-w-[4.5rem] flex-1 rounded-sm border border-[#c4b89a]"
                 style={{ background: usgsHypsometricLegendGradient() }}
               />
-              <span className="shrink-0 font-mono text-[9px] text-[#4a3728]/70">high</span>
+              <span className="shrink-0 font-mono text-[10px] text-[#4a3728]/70">high</span>
             </div>
             <ul className="grid grid-cols-2 gap-x-3 gap-y-1.5">
               <LegendItem
@@ -246,7 +246,7 @@ export function TopoMapHud({
               />
               <LegendItem
                 label="Spot elevation"
-                swatch={<span className="font-serif text-[9px] leading-none text-[#5c3d1e]">▲</span>}
+                swatch={<span className="font-serif text-[10px] leading-none text-[#5c3d1e]">▲</span>}
               />
             </ul>
           </figure>

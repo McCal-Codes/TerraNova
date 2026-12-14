@@ -33,7 +33,7 @@ export function ColorTimelineRow({ label, keyframes, currentHour, onSelectHour }
               className="h-6 rounded-sm"
               style={{ backgroundColor: interpolateColorAtHour(keyframes, hour) }}
             />
-            <p className="py-0.5 text-center text-[9px] font-mono text-tn-text-muted">{hour}</p>
+            <p className="py-0.5 text-center text-[10px] font-mono text-tn-text-muted">{hour}</p>
           </button>
         ))}
       </div>

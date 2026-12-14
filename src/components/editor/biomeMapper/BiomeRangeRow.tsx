@@ -108,7 +108,11 @@ export function BiomeRangeRow({
             className="w-12 shrink-0 h-5 px-0.5 text-[10px] text-right bg-transparent border border-transparent hover:border-tn-border focus:border-tn-accent/50 rounded text-tn-text-muted focus:text-tn-text tabular-nums focus:outline-none"
           />
 
-          <span className="w-10 shrink-0 text-[9px] text-tn-text-muted/60 text-right tabular-nums">
+          <span
+            className="w-10 shrink-0 text-[10px] text-tn-text-muted/60 text-right tabular-nums"
+            title="Band width: this range's share of the selector axis. The map legend shows how much of the sampled map it covers."
+          >
+            <span className="sr-only">Band width </span>
             {coverage.toFixed(0)}%
           </span>
         </>

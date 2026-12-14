@@ -113,6 +113,7 @@ function GameSettingsSection() {
           Game Mode
         </span>
         <select
+          aria-label="Game mode"
           value={gameMode ?? "Creative"}
           onChange={(e) => setGameMode(e.target.value)}
           className="px-2 py-1 text-sm bg-tn-bg border border-tn-border rounded text-tn-text focus:border-tn-accent outline-none"

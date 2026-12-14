@@ -34,6 +34,7 @@ export function BiomeStep({ state, onChange }: BiomeStepProps) {
         hint={templatesLoading ? "Loading bundled templates…" : undefined}
       >
         <select
+          aria-label="Biome template"
           value={state.biomeTemplate}
           onChange={(e) => onChange(patchBiomeTemplateSelection(e.target.value))}
           disabled={templatesLoading && advancedBiomeTemplates.length <= 1}

@@ -43,10 +43,10 @@ export function BiomeRangeCoverageStrip({
           />
         );
       })}
-      <span className="absolute left-1 top-0.5 text-[8px] text-white/30 pointer-events-none leading-none">-1</span>
-      <span className="absolute right-1 top-0.5 text-[8px] text-white/30 pointer-events-none leading-none">1</span>
+      <span className="absolute left-1 top-0.5 text-[10px] text-white/30 pointer-events-none leading-none">-1</span>
+      <span className="absolute right-1 top-0.5 text-[10px] text-white/30 pointer-events-none leading-none">1</span>
       <span
-        className="absolute top-0.5 text-[8px] text-white/30 pointer-events-none leading-none"
+        className="absolute top-0.5 text-[10px] text-white/30 pointer-events-none leading-none"
         style={{ left: "50%", transform: "translateX(-50%)" }}
       >
         0

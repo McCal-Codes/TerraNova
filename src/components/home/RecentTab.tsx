@@ -26,6 +26,7 @@ export function RecentTab({ onOpenProject }: RecentTabProps) {
 
         {projects.length > 0 && (
           <select
+            aria-label="Sort recent projects"
             value={sortMode}
             onChange={(e) => setSortMode(e.target.value as SortMode)}
             className="text-xs bg-tn-surface border border-tn-border rounded px-2 py-1 text-tn-text-muted outline-none focus:border-tn-accent"

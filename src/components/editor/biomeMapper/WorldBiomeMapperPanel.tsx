@@ -1,3 +1,4 @@
+import { layoutPickerClearStyle } from "@/components/editor/layoutPickerClearStyle";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useEditorStore } from "@/stores/editorStore";
 import { useProjectStore } from "@/stores/projectStore";
@@ -217,7 +218,7 @@ export function WorldBiomeMapperPanel({
   };
 
   return (
-    <div className="h-full overflow-y-auto bg-tn-surface">
+    <div className="h-full overflow-y-auto bg-tn-surface" style={layoutPickerClearStyle}>
       <div className="mx-auto flex w-full max-w-lg flex-col gap-4 p-4">
         <div className="text-center">
           <div className="flex flex-wrap items-center justify-center gap-2">
@@ -289,7 +290,7 @@ export function WorldBiomeMapperPanel({
             )}
 
             {isAdvanced && (
-              <div className="flex items-center gap-1 border-b border-tn-border pb-1 text-[9px] uppercase tracking-wider text-tn-text-muted">
+              <div className="flex items-center gap-1 border-b border-tn-border pb-1 text-[10px] uppercase tracking-wider text-tn-text-muted">
                 <div className="w-3 shrink-0" />
                 <button
                   type="button"
@@ -317,8 +318,9 @@ export function WorldBiomeMapperPanel({
                   type="button"
                   className="flex w-10 shrink-0 items-center justify-end text-right transition-colors hover:text-tn-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-tn-accent"
                   onClick={() => handleSort("width")}
+                  title="Band width: share of the selector axis"
                 >
-                  %{sortIndicator("width")}
+                  Band{sortIndicator("width")}
                 </button>
                 <div className="w-5 shrink-0" />
               </div>

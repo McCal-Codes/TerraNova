@@ -80,7 +80,7 @@ export function PrefabPathBrowser({
               >
                 {path}
                 {fromGraph && !active ? (
-                  <span className="ml-1 text-[9px] opacity-70">· graph</span>
+                  <span className="ml-1 text-[10px] opacity-70">· graph</span>
                 ) : null}
               </button>
             );

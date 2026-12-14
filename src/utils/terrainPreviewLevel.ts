@@ -37,23 +37,42 @@ export interface TerrainAutoFitYBounds {
   reason: string;
 }
 
-/** Parse Hytale WorldStructure ContentFields ({ Name, Y }) or legacy ({ Name, Value }). */
+function readNamedNumbers(
+  entries: unknown,
+  into: Record<string, number>,
+  valueKeys: readonly string[],
+): void {
+  if (!Array.isArray(entries)) return;
+  for (const entry of entries) {
+    if (!entry || typeof entry !== "object") continue;
+    const rec = entry as Record<string, unknown>;
+    const name = rec.Name;
+    if (typeof name !== "string" || !name.trim()) continue;
+    const raw = valueKeys.map((key) => rec[key]).find((value) => value !== undefined);
+    const value = typeof raw === "number" ? raw : Number(raw);
+    if (Number.isFinite(value)) into[name.trim()] = value;
+  }
+}
+
+/**
+ * Base heights (Base, Water, Bedrock, ...) a world structure declares.
+ *
+ * Hytale 0.8.1 reads them from `Framework: [{ Type: "DecimalConstants",
+ * Entries: [{ Name, Value }] }]`. The older `ContentFields: [{ Name, Y }]` list
+ * still loads but the game reads every such height as 0 (measured, see
+ * tools/parity/README.md), so it is only used for names Framework leaves out.
+ */
 export function parseContentFieldsFromWorldStructure(
   ws: Record<string, unknown>,
 ): Record<string, number> {
   const fields: Record<string, number> = {};
-  const cfArray = ws.ContentFields;
-  if (!Array.isArray(cfArray)) return fields;
+  readNamedNumbers(ws.ContentFields, fields, ["Y", "Value"]);
 
-  for (const cf of cfArray) {
-    if (!cf || typeof cf !== "object") continue;
-    const rec = cf as Record<string, unknown>;
-    const name = rec.Name;
-    if (typeof name !== "string" || !name.trim()) continue;
-    const yRaw = rec.Y ?? rec.Value;
-    const y = typeof yRaw === "number" ? yRaw : Number(yRaw);
-    if (Number.isFinite(y)) {
-      fields[name.trim()] = y;
+  if (Array.isArray(ws.Framework)) {
+    for (const part of ws.Framework) {
+      if (!part || typeof part !== "object") continue;
+      const rec = part as Record<string, unknown>;
+      if (rec.Type === "DecimalConstants") readNamedNumbers(rec.Entries, fields, ["Value"]);
     }
   }
   return fields;

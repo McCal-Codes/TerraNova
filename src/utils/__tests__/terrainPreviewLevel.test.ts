@@ -24,6 +24,26 @@ function makeNode(id: string, type: string, fields: Record<string, unknown> = {}
 }
 
 describe("parseContentFieldsFromWorldStructure", () => {
+  it("reads Framework DecimalConstants, the layout Hytale 0.8.1 uses, and prefers them", () => {
+    const fields = parseContentFieldsFromWorldStructure({
+      ContentFields: [
+        { Name: "Base", Y: 64 },
+        { Name: "Legacy", Y: 7 },
+      ],
+      Framework: [
+        { Type: "Positions", Entries: [{ Name: "Spawns" }] },
+        {
+          Type: "DecimalConstants",
+          Entries: [
+            { Name: "Base", Value: 100 },
+            { Name: "Water", Value: 90 },
+          ],
+        },
+      ],
+    });
+    expect(fields).toEqual({ Base: 100, Water: 90, Legacy: 7 });
+  });
+
   it("reads Hytale { Name, Y } ContentFields", () => {
     const fields = parseContentFieldsFromWorldStructure({
       ContentFields: [

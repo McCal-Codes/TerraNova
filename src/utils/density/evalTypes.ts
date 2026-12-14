@@ -21,6 +21,7 @@ const APPROXIMATED_TYPES = new Set([
   "CaveDensity",
   "DistanceToBiomeEdge",
   "GradientWarp",
+  "Graph",
 ]);
 
 export function getEvalStatus(type: string): EvalStatus {
@@ -69,6 +70,7 @@ export const DENSITY_TYPES = new Set([
   "Angle",
   "OffsetConstant",
   "Cache2D",
+  "Graph",
 ]);
 
 export function getNodeType(node: Node): string {

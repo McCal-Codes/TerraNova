@@ -1,10 +1,12 @@
-import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { compareChunkSolidity, type ChunkParityResult } from "@/utils/chunkParityDiff";
-import { createEvaluationContext } from "@/utils/densityEvaluator";
+import { createEvaluationContext, type EvaluationContext } from "@/utils/densityEvaluator";
 import type { ChunkDataResponse } from "@/utils/ipc";
 import { jsonToGraph } from "@/utils/jsonToGraph";
+import { parseContentFieldsFromWorldStructure } from "@/utils/terrainPreviewLevel";
+import { SOLID_THRESHOLD } from "@/utils/voxelExtractor";
+import { buildHytaleTerrainSetup } from "../hytalePreviewSmokeLoader";
 
 /**
  * Whole-chunk parity against chunks the real game generated.
@@ -12,20 +14,29 @@ import { jsonToGraph } from "@/utils/jsonToGraph";
  * Skipped unless TN_PARITY_DIR points at a folder produced by
  * tools/parity/dump_chunks.py (see tools/parity/README.md, section 3):
  *
- *   biome.json            the biome asset the world used (Terrain.Density is evaluated)
- *   worldStructure.json   the world structure asset (ContentFields give BaseHeight values)
+ *   worldStructure.json   the world structure asset the world used
+ *   biomes/<Name>.json    each biome it names (or biome.json for a single biome world)
  *   seed.txt              the world's Seed from its config.json
  *   chunks/*.json         one dumped chunk each: ChunkDataResponse plus `names` (id -> block name)
  *
- * Only solid versus air is compared. Blocks the terrain density does not place
- * (fluids, plants, props) are listed by name in the report instead of being
- * guessed at; TN_PARITY_IGNORE is a comma separated list of name prefixes to
- * count as air.
+ * Only solid versus air is compared, column by column, each column against the
+ * terrain density of the biome the world structure picks there. Columns near a
+ * biome border are reported apart ("blend") because the game mixes neighbouring
+ * biomes there and this harness does not: that number measures the size of the
+ * blend, not an evaluator bug.
+ *
+ * TN_PARITY_IGNORE is a comma separated list of block name prefixes to count as air.
+ *
+ * TN_PARITY_ASSETS may point at an extracted copy of the game's assets (the
+ * folder that holds Server/HytaleGenerator). Biomes not found in the parity
+ * folder are then loaded from it, with the shared density files they import, so
+ * the game's own biomes and Debug world structures can be compared.
  */
 
 // The repo's Node type shim does not declare `env`, so read it through a narrow cast.
 const env = (process as unknown as { env: Record<string, string | undefined> }).env;
 const dir = env.TN_PARITY_DIR;
+const assetsRoot = env.TN_PARITY_ASSETS;
 const ignorePrefixes: string[] = (env.TN_PARITY_IGNORE ?? "")
   .split(",")
   .map((s: string) => s.trim())
@@ -35,92 +46,242 @@ interface DumpedChunk extends ChunkDataResponse {
   names: Record<string, string>;
 }
 
+interface BiomeRange {
+  Biome: string;
+  Min: number;
+  Max: number;
+}
+
+interface WorldStructure extends Record<string, unknown> {
+  Biomes?: BiomeRange[];
+  DefaultBiome: string;
+  DefaultTransitionDistance?: number;
+  MaxBiomeEdgeDistance?: number;
+  Density?: Record<string, unknown>;
+}
+
+interface Bucket {
+  columns: number;
+  voxels: number;
+  mismatches: number;
+  solidHereAirInGame: number;
+  airHereSolidInGame: number;
+  surfaceExact: number;
+  surfaceAbsDiffSum: number;
+  surfaceMaxDiff: number;
+  worst?: { x: number; z: number; gameTop: number; localTop: number };
+}
+
+function emptyBucket(): Bucket {
+  return {
+    columns: 0,
+    voxels: 0,
+    mismatches: 0,
+    solidHereAirInGame: 0,
+    airHereSolidInGame: 0,
+    surfaceExact: 0,
+    surfaceAbsDiffSum: 0,
+    surfaceMaxDiff: 0,
+  };
+}
+
+function summarize(bucket: Bucket) {
+  return {
+    columns: bucket.columns,
+    voxels: bucket.voxels,
+    mismatches: bucket.mismatches,
+    matchPercent: bucket.voxels ? Number((100 * (1 - bucket.mismatches / bucket.voxels)).toFixed(4)) : null,
+    solidHereAirInGame: bucket.solidHereAirInGame,
+    airHereSolidInGame: bucket.airHereSolidInGame,
+    surfaceExactPercent: bucket.columns ? Number(((100 * bucket.surfaceExact) / bucket.columns).toFixed(2)) : null,
+    surfaceMeanAbsDiff: bucket.columns ? Number((bucket.surfaceAbsDiffSum / bucket.columns).toFixed(3)) : null,
+    surfaceMaxDiff: bucket.surfaceMaxDiff,
+    worstColumn: bucket.worst,
+  };
+}
+
 function readJson<T>(path: string): T {
   return JSON.parse(readFileSync(path, "utf8")) as T;
 }
 
-function contentFieldsOf(worldStructure: { ContentFields?: Array<{ Type: string; Name: string; Y: number }> }) {
-  const out: Record<string, number> = {};
-  for (const field of worldStructure.ContentFields ?? []) {
-    if (field.Type === "BaseHeight") out[field.Name] = field.Y;
+function contextFor(
+  density: Record<string, unknown>,
+  options: { contentFields: Record<string, number>; worldSeed: string },
+): EvaluationContext {
+  const { nodes, edges } = jsonToGraph(density as never);
+  const ctx = createEvaluationContext(nodes, edges, undefined, options);
+  expect(ctx).not.toBeNull();
+  return ctx as EvaluationContext;
+}
+
+function findFile(folder: string, fileName: string): string | null {
+  if (!existsSync(folder)) return null;
+  for (const entry of readdirSync(folder)) {
+    const full = join(folder, entry);
+    if (statSync(full).isDirectory()) {
+      const nested = findFile(full, fileName);
+      if (nested) return nested;
+    } else if (entry === fileName) {
+      return full;
+    }
   }
-  return out;
+  return null;
 }
 
 describe.skipIf(!dir)("Hytale chunk parity (local game data)", () => {
-  it("reports how many blocks match, with an unseeded control", () => {
+  it("reports how many blocks match, per biome and in blend zones", () => {
     const root = dir!;
-    const biome = readJson<{ Terrain: { Density: Record<string, unknown> } }>(join(root, "biome.json"));
-    const contentFields = contentFieldsOf(readJson(join(root, "worldStructure.json")));
-    const seed = readFileSync(join(root, "seed.txt"), "utf8").trim();
+    const ws = readJson<WorldStructure>(join(root, "worldStructure.json"));
+    const contentFields = parseContentFieldsFromWorldStructure(ws);
+    const worldSeed = readFileSync(join(root, "seed.txt"), "utf8").trim();
     const chunkDir = join(root, "chunks");
-    const files = existsSync(chunkDir) ? readdirSync(chunkDir).filter((f) => f.endsWith(".json")) : [];
+    const files = existsSync(chunkDir) ? readdirSync(chunkDir).filter((f: string) => f.endsWith(".json")) : [];
     expect(files.length).toBeGreaterThan(0);
 
-    const { nodes, edges } = jsonToGraph(biome.Terrain.Density as never);
-    // The evaluator narrows a numeric world seed to 32 bits itself (worldSeedKey).
-    // The unseeded run is a control: it should match clearly worse.
-    const seedCandidates = [...new Set([seed, ""])];
-
-    const report: Array<Record<string, unknown>> = [];
-    for (const worldSeed of seedCandidates) {
-      const ctx = createEvaluationContext(nodes, edges, undefined, { contentFields, worldSeed });
+    const ranges = ws.Biomes ?? [];
+    const biomeNames = [...new Set([ws.DefaultBiome, ...ranges.map((r) => r.Biome)])];
+    const terrain = new Map<string, EvaluationContext>();
+    const unresolvedImports: Record<string, string[]> = {};
+    for (const name of biomeNames) {
+      const multi = join(root, "biomes", `${name}.json`);
+      const single = join(root, "biome.json");
+      const local = existsSync(multi) ? multi : existsSync(single) ? single : null;
+      if (local) {
+        const biome = readJson<{ Terrain: { Density: Record<string, unknown> } }>(local);
+        terrain.set(name, contextFor(biome.Terrain.Density, { contentFields, worldSeed }));
+        continue;
+      }
+      expect(assetsRoot, `biome ${name} is not in the parity folder and TN_PARITY_ASSETS is not set`).toBeTruthy();
+      const biomesDir = join(assetsRoot!, "Server", "HytaleGenerator", "Biomes");
+      const found = findFile(biomesDir, `${name}.json`);
+      expect(found, `biome ${name} not found under ${biomesDir}`).toBeTruthy();
+      const setup = buildHytaleTerrainSetup(readJson(found!), assetsRoot!, found!);
+      const ctx = createEvaluationContext(setup.nodes, setup.edges, setup.outputNodeId ?? undefined, {
+        contentFields,
+        worldSeed,
+        externalDensityExports: setup.externalDensityExports,
+      });
       expect(ctx).not.toBeNull();
-      let total = 0;
-      let mismatches = 0;
-      let extraSolid = 0;
-      let extraAir = 0;
-      const missedByName: Record<string, number> = {};
-      const perChunk: ChunkParityResult[] = [];
-      for (const file of files) {
-        const chunk = readJson<DumpedChunk>(join(chunkDir, file));
-        const ignored = new Set(
-          Object.entries(chunk.names)
-            .filter(([, name]) => ignorePrefixes.some((p) => name.startsWith(p)))
-            .map(([id]) => Number(id)),
-        );
-        const terrainOnly: ChunkDataResponse = {
-          ...chunk,
-          blocks: chunk.blocks.map((id) => (ignored.has(id) ? 0 : id)),
-        };
-        const result = compareChunkSolidity(terrainOnly, (x, y, z) => ctx!.evaluate(ctx!.rootId, x, y, z));
-        expect(result.comparable, result.reason).toBe(true);
-        perChunk.push(result);
-        total += result.totalVoxels;
-        mismatches += result.mismatches;
-        extraSolid += result.extraSolid;
-        extraAir += result.extraAir;
+      terrain.set(name, ctx as EvaluationContext);
+      const missing = setup.importNames.filter((importName) => !(importName in setup.externalDensityExports));
+      if (missing.length > 0) unresolvedImports[name] = missing;
+    }
 
-        // Which game blocks sit where the evaluator says air.
-        const yRange = Math.max(1, chunk.yMax - chunk.yMin);
-        for (let lz = 0; lz < chunk.sizeZ; lz++) {
-          for (let lx = 0; lx < chunk.sizeX; lx++) {
-            for (let y = chunk.yMin; y < chunk.yMax; y++) {
-              const id = terrainOnly.blocks[(lz * chunk.sizeX + lx) * yRange + (y - chunk.yMin)];
-              if (id === 0) continue;
-              const density = ctx!.evaluate(ctx!.rootId, chunk.chunkX * chunk.sizeX + lx, y, chunk.chunkZ * chunk.sizeZ + lz);
-              if (density > 0) continue;
-              const name = chunk.names[String(id)] ?? `id ${id}`;
-              missedByName[name] = (missedByName[name] ?? 0) + 1;
+    const selector = ranges.length > 0 && ws.Density ? contextFor(ws.Density, { contentFields, worldSeed }) : null;
+    const biomeCache = new Map<string, string>();
+    const biomeAt = (x: number, z: number): string => {
+      if (!selector) return ws.DefaultBiome;
+      const key = `${x},${z}`;
+      let name = biomeCache.get(key);
+      if (name === undefined) {
+        const value = selector.evaluate(selector.rootId, x, 0, z);
+        name = ranges.find((r) => value >= r.Min && value < r.Max)?.Biome ?? ws.DefaultBiome;
+        biomeCache.set(key, name);
+      }
+      return name;
+    };
+
+    // A column counts as inside one biome when a lattice around it, out to the
+    // structure's blend reach, is all that biome.
+    const reach = (ws.DefaultTransitionDistance ?? 0) + (ws.MaxBiomeEdgeDistance ?? 0);
+    const step = 8;
+    const snap = (v: number) => Math.round(v / step) * step;
+    const isInterior = (x: number, z: number, name: string): boolean => {
+      if (!selector) return true;
+      for (let dz = -reach; dz <= reach; dz += step) {
+        for (let dx = -reach; dx <= reach; dx += step) {
+          if (biomeAt(snap(x + dx), snap(z + dz)) !== name) return false;
+        }
+      }
+      return true;
+    };
+
+    const buckets = new Map<string, Bucket>();
+    const bucket = (key: string): Bucket => {
+      let b = buckets.get(key);
+      if (!b) {
+        b = emptyBucket();
+        buckets.set(key, b);
+      }
+      return b;
+    };
+    const blocksSeen: Record<string, number> = {};
+
+    for (const file of files) {
+      const chunk = readJson<DumpedChunk>(join(chunkDir, file));
+      expect(chunk.dataSource).toBe("save");
+      const yRange = Math.max(1, chunk.yMax - chunk.yMin);
+      expect(chunk.blocks.length).toBe(chunk.sizeX * chunk.sizeZ * yRange);
+      const air = new Set<number>([0]);
+      for (const [id, name] of Object.entries(chunk.names)) {
+        if (ignorePrefixes.some((p) => name.startsWith(p))) air.add(Number(id));
+      }
+
+      for (let lz = 0; lz < chunk.sizeZ; lz++) {
+        for (let lx = 0; lx < chunk.sizeX; lx++) {
+          const x = chunk.chunkX * chunk.sizeX + lx;
+          const z = chunk.chunkZ * chunk.sizeZ + lz;
+          const name = biomeAt(x, z);
+          const ctx = terrain.get(name)!;
+          const b = bucket(isInterior(x, z, name) ? name : "blend (near a biome border)");
+          const base = (lz * chunk.sizeX + lx) * yRange;
+          let gameTop = -1;
+          let localTop = -1;
+          for (let y = chunk.yMin; y < chunk.yMax; y++) {
+            const id = chunk.blocks[base + (y - chunk.yMin)];
+            const gameSolid = !air.has(id);
+            const localSolid = ctx.evaluate(ctx.rootId, x, y, z) > SOLID_THRESHOLD;
+            if (gameSolid) {
+              gameTop = y;
+              const blockName = chunk.names[String(id)] ?? `id ${id}`;
+              blocksSeen[blockName] = (blocksSeen[blockName] ?? 0) + 1;
             }
+            if (localSolid) localTop = y;
+            b.voxels++;
+            if (gameSolid !== localSolid) {
+              b.mismatches++;
+              if (localSolid) b.solidHereAirInGame++;
+              else b.airHereSolidInGame++;
+            }
+          }
+          b.columns++;
+          const diff = Math.abs(gameTop - localTop);
+          if (diff === 0) b.surfaceExact++;
+          b.surfaceAbsDiffSum += diff;
+          if (diff > b.surfaceMaxDiff) {
+            b.surfaceMaxDiff = diff;
+            b.worst = { x, z, gameTop, localTop };
           }
         }
       }
-      report.push({
-        worldSeed,
-        chunks: files.length,
-        totalVoxels: total,
-        mismatches,
-        matchPercent: total ? Number((100 * (1 - mismatches / total)).toFixed(4)) : 0,
-        solidHereAirInGame: extraSolid,
-        airHereSolidInGame: extraAir,
-        gameBlocksWhereEvaluatorSaysAir: missedByName,
-        firstDivergence: perChunk.find((r) => r.firstDivergence)?.firstDivergence,
-      });
     }
 
-    const text = JSON.stringify({ contentFields, ignorePrefixes, report }, null, 2);
+    const interior = emptyBucket();
+    for (const [key, b] of buckets) {
+      if (key.startsWith("blend")) continue;
+      interior.columns += b.columns;
+      interior.voxels += b.voxels;
+      interior.mismatches += b.mismatches;
+      interior.solidHereAirInGame += b.solidHereAirInGame;
+      interior.airHereSolidInGame += b.airHereSolidInGame;
+      interior.surfaceExact += b.surfaceExact;
+      interior.surfaceAbsDiffSum += b.surfaceAbsDiffSum;
+      interior.surfaceMaxDiff = Math.max(interior.surfaceMaxDiff, b.surfaceMaxDiff);
+    }
+
+    const report = {
+      worldSeed,
+      contentFields,
+      ignorePrefixes,
+      chunks: files.length,
+      blendReachBlocks: reach,
+      insideOneBiome: summarize(interior),
+      byBiome: Object.fromEntries([...buckets].map(([key, b]) => [key, summarize(b)])),
+      importedDensitiesNotFound: unresolvedImports,
+      gameBlocks: blocksSeen,
+    };
+    const text = JSON.stringify(report, null, 2);
     writeFileSync(join(root, "parity-report.json"), text);
     console.log(text);
-  }, 600_000);
+  }, 900_000);
 });

@@ -170,11 +170,67 @@ missing world structure generates void), set the instance's
 - **The decode is checked against the game's own numbers.** Decoded block counts
   equal the counts stored in each section palette, or the dump stops.
 
+### The game's own biomes (Debug instances)
+
+The game ships `WorldStructures/Debug/Debug_<Biome>.json`: one real biome each,
+no blending, Base 100. A world's Debug instances are therefore ready made
+comparisons for the shipped biomes. Extract `Server/HytaleGenerator` from the
+game's `Assets.zip` (everything but `Assignments`), copy the instance's world
+structure next to the dump as `worldStructure.json`, and point the harness at
+the extracted assets so it loads the biome and the shared densities it imports:
+
+```bash
+TN_PARITY_DIR=<out dir> TN_PARITY_ASSETS=<folder holding Server/> \
+  TN_PARITY_IGNORE="Plant_,Wood_,Water,Fluid" \
+  pnpm exec vitest run src/dev/__tests__/hytaleChunkParity.test.ts
+```
+
+Result (December 14, 2026, Hytale 0.8.1, 8 to 12 chunks each, plants, wood and
+fluids counted as air):
+
+| Instance | Biome | Blocks matching | Solid here, air in game | Air here, solid in game | Mean surface difference |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Debug_Kweebec | Kweebec | 94.23% | 144,650 | 82,363 | 7.7 |
+| Debug_Runic_Glade | Runic_Glade | 95.60% | 111,950 | 3,310 | 6.8 |
+| Debug_Trork | Drifting_Plains_Trork | 94.75% | 91,323 | 46,388 | 6.2 |
+| Debug_Gum_Bushlands | Badlands_Gum_Bushlands | 93.73% | 79,860 | 84,494 | 10.3 |
+| Debug_Windcarved_Gorges | Windcarved_Gorges | 89.05% | 263,775 | 23,362 | 27.8 |
+| Debug_Stonecrest_Star_Reach_Heights | Stonecrest_Star_Reach_Heights | 72.17% | 405,259 | 324,225 | 106.5 |
+
+None is exact, and none should be read as a pass. What these runs found:
+
+- **`Graph` had no evaluator.** The node (39 uses in the shipped biomes: caves,
+  arches, roots, villages) read 0 and, inside a `Min`, removed the terrain above
+  it: Kweebec matched 75.98% with the surface 88 blocks low. It now reads its
+  `BackgroundValue` (94.23%). The graph content itself is not evaluated, which
+  is most of the remaining "solid here, air in game" count.
+- **Imports resolve across all assets, and transitively.** Shared densities sit
+  in subfolders (`Density/Base_Simplex`, `Density/Maps`) and are also exported
+  from inside biome files; an imported density may import others. The dev loader
+  (`src/dev/hytalePreviewSmokeLoader.ts`) looked only at the top of `Density/`
+  and one level deep, so seven of Kweebec's imports were missing.
+- **The surface number includes props.** Furniture, leaf litter and similar
+  blocks sit on the terrain and are not in `TN_PARITY_IGNORE` above, so the
+  surface difference overstates the terrain error. The block counts do not.
+
+Open, in rough order of size:
+
+- Stonecrest_Star_Reach_Heights is off by about 100 blocks of height. Not
+  diagnosed.
+- `Debug_Gum_Bushlands` has `"SeedOverride": "a"` in its `WorldGen` config. The
+  harness used the numeric `Seed`, which may be the wrong root key for that
+  world. How the game combines the two is not checked.
+- Cell noise (below) is used by most shipped biomes (`PositionsCellNoise` 205
+  uses, `CellNoise2D` 48) and is a known mismatch.
+- Node types in the shipped biomes with no check here yet include `Slider`,
+  `Scaler`, `FastGradientWarp`, `DistanceToBiomeEdge` and the `Framework`
+  positions reference (`World-Biome-Cells`).
+
 ### Not covered yet
 
-One graph of three node types, one biome, no blending, no materials, no props, no
-caves. Multi biome structures, material providers and prop placement have no
-game comparison yet. Cell noise is still a known gap (below).
+Multi biome structures with blending (a five biome test structure is staged but
+not yet generated), material providers and prop placement have no game
+comparison yet. Cell noise is still a known gap (below).
 
 ### Notes on hytale-region-parser 0.1.2
 

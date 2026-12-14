@@ -1,6 +1,8 @@
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { detectCaveGraphBands, type CaveGraphBand } from "@/utils/caveGraphBands";
+import { collectGraphGeneratorNames, prepareGraphGenerator } from "@/utils/graphGeneratorPrepare";
 import { createEvaluationContext, type EvaluationContext } from "@/utils/densityEvaluator";
 import type { ChunkDataResponse } from "@/utils/ipc";
 import { jsonToGraph } from "@/utils/jsonToGraph";
@@ -37,6 +39,8 @@ import { buildHytaleTerrainSetup } from "../hytalePreviewSmokeLoader";
 const env = (process as unknown as { env: Record<string, string | undefined> }).env;
 const dir = env.TN_PARITY_DIR;
 const assetsRoot = env.TN_PARITY_ASSETS;
+/** Set to 1 to carve approximate caves from the game's graph generators. */
+const carveCaves = env.TN_PARITY_CAVES === "1";
 const ignorePrefixes: string[] = (env.TN_PARITY_IGNORE ?? "")
   .split(",")
   .map((s: string) => s.trim())
@@ -142,6 +146,10 @@ describe.skipIf(!dir)("Hytale chunk parity (local game data)", () => {
     const biomeNames = [...new Set([ws.DefaultBiome, ...ranges.map((r) => r.Biome)])];
     const terrain = new Map<string, EvaluationContext>();
     const unresolvedImports: Record<string, string[]> = {};
+    // Cave bands read from each biome's graph, and how much of the "solid here,
+    // air in game" difference (what uncarved caves look like) falls inside them.
+    const caveBands = new Map<string, CaveGraphBand[]>();
+    const caveCheck: Record<string, { insideBand: number; outsideBand: number }> = {};
     for (const name of biomeNames) {
       const multi = join(root, "biomes", `${name}.json`);
       const single = join(root, "biome.json");
@@ -156,13 +164,27 @@ describe.skipIf(!dir)("Hytale chunk parity (local game data)", () => {
       const found = findFile(biomesDir, `${name}.json`);
       expect(found, `biome ${name} not found under ${biomesDir}`).toBeTruthy();
       const setup = buildHytaleTerrainSetup(readJson(found!), assetsRoot!, found!);
+      const graphGenerators: Record<string, unknown> = {};
+      if (carveCaves) {
+        const allNodes = [setup.nodes, ...Object.values(setup.externalDensityExports).map((graph) => graph.nodes)].flat();
+        for (const generatorName of collectGraphGeneratorNames(allNodes)) {
+          const file = join(assetsRoot!, "Server", "HytaleGenerator", "GraphGenerators", `${generatorName}.json`);
+          if (existsSync(file)) graphGenerators[generatorName] = prepareGraphGenerator(readJson(file));
+        }
+      }
       const ctx = createEvaluationContext(setup.nodes, setup.edges, setup.outputNodeId ?? undefined, {
         contentFields,
         worldSeed,
         externalDensityExports: setup.externalDensityExports,
+        ...(carveCaves ? { graphGenerators } : {}),
       });
       expect(ctx).not.toBeNull();
       terrain.set(name, ctx as EvaluationContext);
+      const bands = detectCaveGraphBands(setup.nodes, setup.edges, contentFields).filter((band) => band.minY !== null);
+      if (bands.length > 0) {
+        caveBands.set(name, bands);
+        caveCheck[name] = { insideBand: 0, outsideBand: 0 };
+      }
       const missing = setup.importNames.filter((importName) => !(importName in setup.externalDensityExports));
       if (missing.length > 0) unresolvedImports[name] = missing;
     }
@@ -238,6 +260,8 @@ describe.skipIf(!dir)("Hytale chunk parity (local game data)", () => {
           const name = biomeAt(x, z);
           const ctx = terrain.get(name)!;
           const b = bucket(bucketFor(x, z, name));
+          const bands = caveBands.get(name);
+          const check = caveCheck[name];
           const base = (lz * chunk.sizeX + lx) * yRange;
           let gameTop = -1;
           let localTop = -1;
@@ -254,8 +278,15 @@ describe.skipIf(!dir)("Hytale chunk parity (local game data)", () => {
             b.voxels++;
             if (gameSolid !== localSolid) {
               b.mismatches++;
-              if (localSolid) b.solidHereAirInGame++;
-              else b.airHereSolidInGame++;
+              if (localSolid) {
+                b.solidHereAirInGame++;
+                if (bands && check) {
+                  if (bands.some((band) => y >= band.minY! && y <= band.maxY!)) check.insideBand++;
+                  else check.outsideBand++;
+                }
+              } else {
+                b.airHereSolidInGame++;
+              }
             }
           }
           b.columns++;
@@ -292,6 +323,13 @@ describe.skipIf(!dir)("Hytale chunk parity (local game data)", () => {
       insideOneBiome: summarize(interior),
       byBiome: Object.fromEntries([...buckets].map(([key, b]) => [key, summarize(b)])),
       importedDensitiesNotFound: unresolvedImports,
+      caveBands: Object.fromEntries(
+        [...caveBands].map(([name, bands]) => [
+          name,
+          bands.map((band) => ({ generator: band.generator, minY: band.minY, maxY: band.maxY })),
+        ]),
+      ),
+      solidHereAirInGameByCaveBand: caveCheck,
       gameBlocks: blocksSeen,
     };
     const text = JSON.stringify(report, null, 2);

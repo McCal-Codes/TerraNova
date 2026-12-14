@@ -231,7 +231,16 @@ Open, in rough order of size:
   of the numeric `Seed` raised Gum Bushlands from 93.73% to 95.07% and cut the
   mean surface difference from 10.3 to 6.9, so the override text is very likely
   the generator's root key. The table row above is the numeric seed run.
-- **Caves.** The `Graph` content is not evaluated (see `Graph` above). The
+- **Caves.** For the tables here the `Graph` content is not evaluated (see `Graph` above).
+  Set `TN_PARITY_CAVES=1` to carve the app's approximate network
+  (`src/utils/density/caveGraph.ts`). On Debug_Kweebec that removes about
+  117,000 blocks where the game's caves account for at most 144,650 ("solid
+  here, air in game", all of it inside the detected depth band of 10 to 130),
+  and 39% of the carved blocks are air in the game. The total block match goes
+  down slightly (differing blocks 227,013 to 253,423), as expected for a
+  network that has the game's scale but not its layout. Skipped by the engine:
+  Spawner, Move, Weighted, Splitter and edge selectors, and generators written
+  inline on the node. The
   shipped cave pattern is `Min(terrain, YSampled(Mix(1, Graph, band curve)))`
   with the band mostly 90 below to 30 above Base. Tunnels are graph nodes on a
   15 to 30 block jittered grid joined by nearest-neighbour edges, carved by a

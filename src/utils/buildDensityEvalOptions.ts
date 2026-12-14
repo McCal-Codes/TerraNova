@@ -5,7 +5,10 @@ import {
   ensureDensityExportsLoaded,
   resolveDensityExportsFromCache,
 } from "@/utils/densityExportRegistry";
+import { collectGraphGeneratorNames } from "@/utils/graphGeneratorPrepare";
+import { ensureGraphGeneratorsLoaded, resolveGraphGeneratorsFromCache } from "@/utils/graphGeneratorRegistry";
 import { getDensityImportStatus } from "@/utils/previewPipelineSnapshot";
+import { usePreviewStore } from "@/stores/previewStore";
 import { isPreviewWorkerLoggingEnabled, previewWorkerLog } from "@/utils/previewWorkerLog";
 
 export interface BuildDensityEvalOptionsParams {
@@ -19,6 +22,8 @@ export interface BuildDensityEvalOptionsParams {
   loadMissing?: boolean;
   /** MaterialProvider section — merged for Imported density resolution only. */
   biomeSections?: Record<string, { nodes: Node[]; edges: Edge[] }> | null;
+  /** Carve approximate caves for Graph nodes. Defaults to the preview setting. */
+  approximateCaves?: boolean;
 }
 
 function mergeImportGraph(
@@ -50,6 +55,19 @@ export async function buildDensityEvalOptions(
     ? resolveDensityExportsFromCache(importNames)
     : undefined;
 
+  // Cave graphs: the generator assets named by Graph nodes, here or in an imported density.
+  const approximateCaves = params.approximateCaves ?? usePreviewStore.getState().approximateCaves;
+  const generatorNames = approximateCaves
+    ? collectGraphGeneratorNames([
+        ...merged.nodes,
+        ...Object.values(externalDensityExports ?? {}).flatMap((graph) => graph.nodes),
+      ])
+    : [];
+  if (loadMissing && generatorNames.length > 0) {
+    await ensureGraphGeneratorsLoaded(generatorNames, projectPath ?? null);
+  }
+  const graphGenerators = resolveGraphGeneratorsFromCache(generatorNames);
+
   if (isPreviewWorkerLoggingEnabled() && importNames.length > 0) {
     const status = getDensityImportStatus(nodes, edges);
     previewWorkerLog("evalOptions", "density imports", status);
@@ -61,5 +79,6 @@ export async function buildDensityEvalOptions(
     ...(externalDensityExports && Object.keys(externalDensityExports).length > 0
       ? { externalDensityExports }
       : {}),
+    ...(Object.keys(graphGenerators).length > 0 ? { graphGenerators } : {}),
   };
 }

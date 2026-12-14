@@ -64,10 +64,15 @@ const handleSplineFunction: NodeHandler = (ctx, fields, inputs, x, y, z) => {
  * away from the graph's content. Without this the node read 0 and, inside a
  * Min, removed the terrain above it.
  */
-const handleGraph: NodeHandler = (_ctx, fields) => {
+const handleGraph: NodeHandler = (ctx, fields, _inputs, x, y, z) => {
+  const carved = ctx.caveGraphs?.sample(fields, x, y, z);
+  if (carved !== null && carved !== undefined) return carved;
   const value = Number(fields.BackgroundValue ?? 0);
   return Number.isFinite(value) ? value : 0;
 };
+
+/** Distance to the nearest graph edge; only meaningful inside a graph content density. */
+const handleDistanceToGraphEdge: NodeHandler = (ctx) => ctx.graphSample?.edgeDistance ?? 0;
 
 export function buildSimpleHandlers(): Map<string, NodeHandler> {
   return new Map<string, NodeHandler>([
@@ -82,6 +87,7 @@ export function buildSimpleHandlers(): Map<string, NodeHandler> {
     ["Passthrough", handlePassthrough],
     ["Debug", handleDebug],
     ["Graph", handleGraph],
+    ["DistanceToGraphEdge", handleDistanceToGraphEdge],
     ["CurveMapper", handleCurveMapper],
     ["CurveFunction", handleCurveMapper],
     ["SplineFunction", handleSplineFunction],

@@ -39,6 +39,8 @@ export function ControlsVoxel() {
   const setShowMaterialColors = usePreviewStore((s) => s.setShowMaterialColors);
   const showVoxelWireframe = usePreviewStore((s) => s.showVoxelWireframe);
   const setShowVoxelWireframe = usePreviewStore((s) => s.setShowVoxelWireframe);
+  const approximateCaves = usePreviewStore((s) => s.approximateCaves);
+  const setApproximateCaves = usePreviewStore((s) => s.setApproximateCaves);
   const showMaterialLegend = usePreviewStore((s) => s.showMaterialLegend);
   const setShowMaterialLegend = usePreviewStore((s) => s.setShowMaterialLegend);
   const showWaterPlane = usePreviewStore((s) => s.showWaterPlane);
@@ -306,6 +308,10 @@ export function ControlsVoxel() {
         >
           Sync cutaway to 2D Y level ({yLevel})
         </button>
+      </PreviewControlGroup>
+
+      <PreviewControlGroup label="Caves">
+        <PreviewCheckbox checked={approximateCaves} onChange={setApproximateCaves} label="Approximate caves" />
       </PreviewControlGroup>
 
       <PreviewControlGroup label="Materials">

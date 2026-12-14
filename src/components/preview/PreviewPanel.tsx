@@ -38,6 +38,8 @@ import { PerformanceOverlay } from "@/components/dev/PerformanceOverlay";
 import { PreviewStatusOverlays } from "./PreviewStatusOverlays";
 import { PreviewApproximatedCallout } from "./PreviewApproximatedCallout";
 import { listApproximatedNodesOnPreviewPath } from "@/utils/graphDiagnostics";
+import { detectCaveGraphBands } from "@/utils/caveGraphBands";
+import { isGraphGeneratorLoaded } from "@/utils/graphGeneratorRegistry";
 import { PreviewModeToolbar, PreviewToolbarTitle } from "./PreviewChrome";
 import { PreviewShell } from "./PreviewShell";
 import { usePreviewTarget } from "@/hooks/usePreviewTarget";
@@ -202,6 +204,20 @@ export function PreviewPanel() {
       : []),
     [nodes, edges, isPropContext, isMaterialContext],
   );
+  const contentFields = useEditorStore((s) => s.contentFields);
+  const caveBands = useMemo(() => {
+    if (approximatedPreviewNodes.length === 0) return [];
+    // Only cave graphs the preview actually evaluates count.
+    const onPath = new Set(approximatedPreviewNodes.map((node) => node.id));
+    return detectCaveGraphBands(nodes, edges, contentFields).filter((band) => onPath.has(band.nodeId));
+  }, [approximatedPreviewNodes, nodes, edges, contentFields]);
+  const approximateCaves = usePreviewStore((s) => s.approximateCaves);
+  // Read while rendering: generators load during evaluation, and this panel renders again when data arrives.
+  const carvedCaveIds = new Set(
+    approximateCaves
+      ? caveBands.filter((band) => isGraphGeneratorLoaded(band.generator)).map((band) => band.nodeId)
+      : [],
+  );
   const { previewTargetType, graphSelectionDiffers, previewTargetLabel } = usePreviewTarget();
 
   const previewHint = mode === "2d" && values
@@ -298,7 +314,7 @@ export function PreviewPanel() {
               sliceHint={overlaySliceHint}
             />
             {hasData && approximatedPreviewNodes.length > 0 && (
-              <PreviewApproximatedCallout nodes={approximatedPreviewNodes} />
+              <PreviewApproximatedCallout nodes={approximatedPreviewNodes} caveBands={caveBands} carvedCaveIds={carvedCaveIds} />
             )}
 
             {anyError && !hasData && (

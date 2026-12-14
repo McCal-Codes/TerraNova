@@ -153,6 +153,8 @@ interface PreviewState {
   showMaterialColors: boolean;
   showVoxelWireframe: boolean;
   showMaterialLegend: boolean;
+  /** Carve an approximate cave network for Graph nodes (right scale and depth, not the game's layout). */
+  approximateCaves: boolean;
   voxelMaterials: Uint8Array | null;
   voxelPalette: Array<{ name: string; color: string }>;
   /** Material names hidden from voxel mesh (legend toggles). */
@@ -339,6 +341,7 @@ interface PreviewState {
   setShowMaterialColors: (show: boolean) => void;
   setShowVoxelWireframe: (show: boolean) => void;
   setShowMaterialLegend: (show: boolean) => void;
+  setApproximateCaves: (on: boolean) => void;
   setVoxelMaterials: (materials: Uint8Array | null, palette: Array<{ name: string; color: string }>) => void;
   setVoxelMeshData: (data: VoxelMeshData[] | null) => void;
   toggleVoxelMaterialVisibility: (name: string) => void;
@@ -455,6 +458,7 @@ const PERSIST_MAP: Record<string, string> = {
   showMaterialColors: "tn-showMaterialColors",
   showVoxelWireframe: "tn-showVoxelWireframe",
   showMaterialLegend: "tn-showMaterialLegend",
+  approximateCaves: "tn-approximateCaves",
   showSSAO: "tn-showSSAO",
   showEdgeOutline: "tn-showEdgeOutline",
   showHillShade: "tn-showHillShade",
@@ -576,6 +580,7 @@ function hydratePersistedState() {
     showMaterialColors: getStoredBool("tn-showMaterialColors", true),
     showVoxelWireframe: getStoredBool("tn-showVoxelWireframe", false),
     showMaterialLegend: getStoredBool("tn-showMaterialLegend", true),
+    approximateCaves: getStoredBool("tn-approximateCaves", true),
     showSSAO: getStoredBool("tn-showSSAO", false),
     showEdgeOutline: getStoredBool("tn-showEdgeOutline", false),
     showHillShade: getStoredBool("tn-showHillShade", true),
@@ -879,6 +884,7 @@ export const usePreviewStore = create<PreviewState>((originalSet) => {
     setShowMaterialColors: (showMaterialColors) => persistedSet({ showMaterialColors }),
     setShowVoxelWireframe: (showVoxelWireframe) => persistedSet({ showVoxelWireframe }),
     setShowMaterialLegend: (showMaterialLegend) => persistedSet({ showMaterialLegend }),
+    setApproximateCaves: (approximateCaves) => persistedSet({ approximateCaves }),
     setShowSSAO: (showSSAO) => persistedSet({ showSSAO }),
     setShowEdgeOutline: (showEdgeOutline) => persistedSet({ showEdgeOutline }),
     setShowHillShade: (showHillShade) => persistedSet({ showHillShade }),

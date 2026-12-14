@@ -11,6 +11,7 @@ import { deriveNodeSeed, worldSeedKey } from "./javaRandom";
 import { voronoiNoise2D, voronoiNoise3D } from "./voronoiNoise";
 import { findDensityRoot, getNodeType, UNSUPPORTED_TYPES } from "./evalTypes";
 import { buildAllHandlers } from "./handlers";
+import { createCaveGraphEngine, type CaveGraphEngine, type GraphSample } from "./caveGraph";
 
 /* ── Types ────────────────────────────────────────────────────────── */
 
@@ -39,6 +40,14 @@ export interface EvaluationOptions {
    * matches an unseeded root rather than skipping the derivation.
    */
   worldSeed?: string;
+  /**
+   * Prepared graph generator assets by name (see `prepareGraphGenerator`).
+   * When given, `Graph` nodes carve an approximate cave network; without it
+   * they read their background value.
+   */
+  graphGenerators?: Record<string, unknown>;
+  /** Set by the cave graph engine on the contexts of its content densities. */
+  graphSample?: GraphSample;
 }
 
 export interface EvaluationContext {
@@ -97,6 +106,11 @@ export interface EvalCtx {
 
   // Memoization cache
   memoCache: Map<string, number>;
+
+  /** Approximate cave networks for `Graph` nodes; absent unless generators were supplied. */
+  caveGraphs?: CaveGraphEngine;
+  /** Present while evaluating a graph content density. */
+  graphSample?: GraphSample;
 
   // Vector evaluation
   evaluateVectorProvider: typeof evaluateVectorProvider;
@@ -222,6 +236,7 @@ export function createEvaluationContext(
     const created = createEvaluationContext(graph.nodes, graph.edges, undefined, {
       contentFields,
       externalDensityExports: externalExportGraphs,
+      graphGenerators: options?.graphGenerators,
     });
     importResolving.delete(name);
     if (created) {
@@ -265,6 +280,32 @@ export function createEvaluationContext(
     importResolving,
     resolveExternalImport,
     memoCache,
+    graphSample: options?.graphSample,
+    caveGraphs: options?.graphGenerators
+      ? createCaveGraphEngine({
+          generators: options.graphGenerators,
+          contentFields,
+          worldSeed: options.worldSeed,
+          compile: (prepared, sample) => {
+            const graph = prepared.__graph as { nodes: Node[]; edges: Edge[] } | undefined;
+            const sub = graph
+              ? createEvaluationContext(graph.nodes, graph.edges, undefined, {
+                  contentFields,
+                  worldSeed: options.worldSeed,
+                  externalDensityExports: externalExportGraphs,
+                  graphSample: sample,
+                })
+              : null;
+            if (!sub) return () => 0;
+            // Cache nodes memoize by position and are never read twice here.
+            let calls = 0;
+            return (x, y, z) => {
+              if (++calls % 50_000 === 0) sub.clearMemo();
+              return sub.evaluate(sub.rootId, x, y, z);
+            };
+          },
+        })
+      : undefined,
     evaluateVectorProvider,
     vec3Normalize,
     vec3Length,

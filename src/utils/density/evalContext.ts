@@ -7,7 +7,7 @@ import {
   createHytaleNoise2DWithGradient, createHytaleNoise3DWithGradient,
 } from "../hytaleNoise";
 import { mulberry32 } from "./prng";
-import { deriveNodeSeed } from "./javaRandom";
+import { deriveNodeSeed, worldSeedKey } from "./javaRandom";
 import { voronoiNoise2D, voronoiNoise3D } from "./voronoiNoise";
 import { findDensityRoot, getNodeType, UNSUPPORTED_TYPES } from "./evalTypes";
 import { buildAllHandlers } from "./handlers";
@@ -147,7 +147,7 @@ export function createEvaluationContext(
 
   const nodeById = new Map(nodes.map((nd) => [nd.id, nd]));
   const contentFields = options?.contentFields ?? {};
-  const worldSeed = options?.worldSeed ?? "";
+  const worldSeed = worldSeedKey(options?.worldSeed ?? "");
 
   /**
    * Resolve a node's Seed field to the integer the game would hand its noise field.

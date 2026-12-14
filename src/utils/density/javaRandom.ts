@@ -97,6 +97,24 @@ export function deriveNodeSeed(...keyChain: string[]): number {
 }
 
 /**
+ * The root seed key the game uses for a world seed as the player sees it.
+ *
+ * A world's `Seed` in its config.json is a 64 bit number, but the generator
+ * keeps only the low 32 bits (Java's `(int) seed`) and starts the SeedBox chain
+ * from that number's decimal text. Measured against Hytale 0.8.1: with this
+ * key every block of 24 generated chunks matched; with the full number as text,
+ * about 97 percent did (see gameChunkParity.test.ts).
+ *
+ * Whole numbers are narrowed; anything else (a name, the empty string) is a
+ * key already and is returned unchanged.
+ */
+export function worldSeedKey(worldSeed: string): string {
+  const text = worldSeed.trim();
+  if (!/^-?\d+$/.test(text)) return worldSeed;
+  return BigInt.asIntN(32, BigInt(text)).toString();
+}
+
+/**
  * Per-octave domain offsets, matching SimplexNoiseField's constructor.
  *
  * Java always draws FOUR doubles per octave (offsetX, offsetY, offsetZ, offsetW)

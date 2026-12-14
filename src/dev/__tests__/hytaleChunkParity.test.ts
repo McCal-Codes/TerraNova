@@ -48,7 +48,7 @@ function contentFieldsOf(worldStructure: { ContentFields?: Array<{ Type: string;
 }
 
 describe.skipIf(!dir)("Hytale chunk parity (local game data)", () => {
-  it("reports how many blocks match for each world seed spelling", () => {
+  it("reports how many blocks match, with an unseeded control", () => {
     const root = dir!;
     const biome = readJson<{ Terrain: { Density: Record<string, unknown> } }>(join(root, "biome.json"));
     const contentFields = contentFieldsOf(readJson(join(root, "worldStructure.json")));
@@ -58,9 +58,9 @@ describe.skipIf(!dir)("Hytale chunk parity (local game data)", () => {
     expect(files.length).toBeGreaterThan(0);
 
     const { nodes, edges } = jsonToGraph(biome.Terrain.Density as never);
-    // The game's long seed reaches the SeedBox chain as a string; which spelling
-    // it uses is part of what this measures, so every candidate is reported.
-    const seedCandidates = [...new Set([seed, "", String(Number(seed) | 0)])];
+    // The evaluator narrows a numeric world seed to 32 bits itself (worldSeedKey).
+    // The unseeded run is a control: it should match clearly worse.
+    const seedCandidates = [...new Set([seed, ""])];
 
     const report: Array<Record<string, unknown>> = [];
     for (const worldSeed of seedCandidates) {

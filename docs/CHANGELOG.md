@@ -12,6 +12,7 @@ All notable changes to [TerraNova](https://github.com/McCal-Codes/TerraNova) are
 
 ### Preview
 
+- **A world's seed now previews that world.** Paste the Seed number from a world's config.json into World seed and the terrain matches the game. The game keeps only the low 32 bits of that number, and the preview now does the same; before, a pasted seed drew a different world. Checked against Hytale 0.8.1: all 7,864,320 blocks of 24 generated chunks of a single biome test world matched.
 - **Compare uses one color scale.** Equal values now get the same color in both panes, and each pane shows the scale it is drawn on. "Shared color scale" in Compare settings turns it off when you want each pane stretched over its own range.
 - **The biome selector map shows what it sampled.** The legend lists each range's share of the sampled map and adds the fallback biome when any of the map falls outside every range. The range table's percentage is labeled as band width, which is a different number.
 - **World preview names its data source in the viewport**, so saved, mixed and synthetic terrain can be told apart with the controls collapsed.

@@ -226,11 +226,43 @@ Open, in rough order of size:
   `Scaler`, `FastGradientWarp`, `DistanceToBiomeEdge` and the `Framework`
   positions reference (`World-Biome-Cells`).
 
+### Several biomes and the blend between them
+
+A test structure put five of the game's Example biomes side by side
+(`Example_Curve_Mapper`, `Example_Mixer`, `Example_Multi_Mixer_Curve`,
+`Example_Sampler_Rotated`, `Example_Mix_Height_Optimization`), picked by a
+`SimplexNoise2D` selector (scale 120) in narrow ranges, with
+`DefaultTransitionDistance` 16 and `MaxBiomeEdgeDistance` 32. The pack also
+defines its own instance (`Server/Instances/TerraNova/TN_Parity2/instance.bson`,
+a JSON file despite the name: fixed `Seed`, Creative, the world structure), so
+`/instance` lists it and every run generates the same terrain. The game loads
+pack changes while it runs.
+
+Result (December 14, 2026, Hytale 0.8.1, seed 20261214, 60 chunks, 61,440
+columns). The harness evaluates only the biome the selector picks, with no
+blending, and groups columns by distance to the nearest other biome:
+
+| Distance to a biome border | Columns | Blocks matching | Surface exact |
+| --- | ---: | ---: | ---: |
+| 17 to 32 blocks | 3,920 | 100% | 100% |
+| 9 to 16 blocks | 12,640 | 99.95% | 97.81% |
+| 0 to 8 blocks | 44,880 | 96.70% | 29.93% |
+
+Read: away from a border the preview's terrain is the game's, block for block,
+for these biomes, and the biome selector picks the same biome the game does.
+The game blends terrain across roughly 16 blocks either side of a border (the
+transition distance). That blend is what differs, and the harness does not
+model it, so the two lower rows are not an evaluator error measurement.
+
+The ranges were too narrow for any column to sit more than 32 blocks from a
+border, so there is no per biome row; which of the five biomes the exact
+columns fall in was not broken out. Wider ranges would fix both.
+
 ### Not covered yet
 
-Multi biome structures with blending (a five biome test structure is staged but
-not yet generated), material providers and prop placement have no game
-comparison yet. Cell noise is still a known gap (below).
+Biome blending itself (the game's transition between neighbouring biomes),
+material providers and prop placement have no game comparison yet. Cell noise
+is still a known gap (below).
 
 ### Notes on hytale-region-parser 0.1.2
 

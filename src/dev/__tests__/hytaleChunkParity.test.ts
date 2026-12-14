@@ -21,9 +21,9 @@ import { buildHytaleTerrainSetup } from "../hytalePreviewSmokeLoader";
  *
  * Only solid versus air is compared, column by column, each column against the
  * terrain density of the biome the world structure picks there. Columns near a
- * biome border are reported apart ("blend") because the game mixes neighbouring
- * biomes there and this harness does not: that number measures the size of the
- * blend, not an evaluator bug.
+ * biome border are reported apart ("blend"), by distance to the border, because
+ * the game mixes neighbouring biomes there and this harness does not: those
+ * numbers measure the size of the blend, not an evaluator bug.
  *
  * TN_PARITY_IGNORE is a comma separated list of block name prefixes to count as air.
  *
@@ -186,14 +186,28 @@ describe.skipIf(!dir)("Hytale chunk parity (local game data)", () => {
     const reach = (ws.DefaultTransitionDistance ?? 0) + (ws.MaxBiomeEdgeDistance ?? 0);
     const step = 8;
     const snap = (v: number) => Math.round(v / step) * step;
-    const isInterior = (x: number, z: number, name: string): boolean => {
-      if (!selector) return true;
-      for (let dz = -reach; dz <= reach; dz += step) {
-        for (let dx = -reach; dx <= reach; dx += step) {
-          if (biomeAt(snap(x + dx), snap(z + dz)) !== name) return false;
+    /** Distance (lattice, Chebyshev) to the nearest other biome, or null when none is within reach. */
+    const borderDistance = (x: number, z: number, name: string): number | null => {
+      if (!selector) return null;
+      for (let ring = step; ring <= reach; ring += step) {
+        for (let d = -ring; d <= ring; d += step) {
+          if (
+            biomeAt(snap(x + d), snap(z - ring)) !== name ||
+            biomeAt(snap(x + d), snap(z + ring)) !== name ||
+            biomeAt(snap(x - ring), snap(z + d)) !== name ||
+            biomeAt(snap(x + ring), snap(z + d)) !== name
+          ) {
+            return ring;
+          }
         }
       }
-      return true;
+      return null;
+    };
+    const bucketFor = (x: number, z: number, name: string): string => {
+      const distance = borderDistance(x, z, name);
+      if (distance === null) return name;
+      const band = distance <= 8 ? "0 to 8" : distance <= 16 ? "9 to 16" : distance <= 32 ? "17 to 32" : "over 32";
+      return `blend (border ${band} blocks away)`;
     };
 
     const buckets = new Map<string, Bucket>();
@@ -223,7 +237,7 @@ describe.skipIf(!dir)("Hytale chunk parity (local game data)", () => {
           const z = chunk.chunkZ * chunk.sizeZ + lz;
           const name = biomeAt(x, z);
           const ctx = terrain.get(name)!;
-          const b = bucket(isInterior(x, z, name) ? name : "blend (near a biome border)");
+          const b = bucket(bucketFor(x, z, name));
           const base = (lz * chunk.sizeX + lx) * yRange;
           let gameTop = -1;
           let localTop = -1;

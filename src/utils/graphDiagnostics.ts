@@ -133,7 +133,8 @@ export type GraphDiagnosticCode =
   | "biome-range-overlap"
   | "biome-range-duplicate-name"
   | "biome-range-missing-file"
-  | "biome-range-unassigned-project-biome";
+  | "biome-range-unassigned-project-biome"
+  | "world-structure-legacy-base-heights";
 
 export interface GraphDiagnostic {
   nodeId: string | null;

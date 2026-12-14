@@ -48,10 +48,103 @@ function readNamedNumbers(
     const rec = entry as Record<string, unknown>;
     const name = rec.Name;
     if (typeof name !== "string" || !name.trim()) continue;
-    const raw = valueKeys.map((key) => rec[key]).find((value) => value !== undefined);
-    const value = typeof raw === "number" ? raw : Number(raw);
-    if (Number.isFinite(value)) into[name.trim()] = value;
+    // Numbers only, and a null under one key does not hide a number under the
+    // next. The Rust reader (preview_probe/content_fields.rs) is as strict.
+    const value = valueKeys.map((key) => rec[key]).find((candidate) => typeof candidate === "number");
+    if (typeof value === "number" && Number.isFinite(value)) into[name.trim()] = value;
   }
+}
+
+const DECIMAL_CONSTANTS = "DecimalConstants";
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+/**
+ * Returns a copy of the world structure with these base heights written where
+ * Hytale 0.8.1 reads them: `Framework` DecimalConstants entries. A name that
+ * already has an entry is updated in place, others are added to the first
+ * DecimalConstants block (one is appended when there is none), and the same
+ * names are removed from the legacy `ContentFields` list so the two layouts
+ * cannot disagree.
+ */
+export function withBaseHeights(
+  ws: Record<string, unknown>,
+  values: Record<string, number>,
+): Record<string, unknown> {
+  const pending = new Map(
+    Object.entries(values).filter(([, value]) => Number.isFinite(value)),
+  );
+  if (pending.size === 0) return ws;
+  const names = new Set(pending.keys());
+
+  const framework: unknown[] = Array.isArray(ws.Framework) ? [...ws.Framework] : [];
+  let firstBlock = -1;
+  for (let i = 0; i < framework.length; i++) {
+    const part = framework[i];
+    if (!isRecord(part) || part.Type !== DECIMAL_CONSTANTS) continue;
+    if (firstBlock < 0) firstBlock = i;
+    if (!Array.isArray(part.Entries)) continue;
+    framework[i] = {
+      ...part,
+      Entries: part.Entries.map((entry) => {
+        if (!isRecord(entry) || typeof entry.Name !== "string") return entry;
+        const name = entry.Name.trim();
+        if (!pending.has(name)) return entry;
+        const next = { ...entry, Value: pending.get(name) };
+        pending.delete(name);
+        return next;
+      }),
+    };
+  }
+  if (pending.size > 0) {
+    const added = [...pending].map(([Name, Value]) => ({ Name, Value }));
+    if (firstBlock >= 0) {
+      const block = framework[firstBlock] as Record<string, unknown>;
+      const existing = Array.isArray(block.Entries) ? block.Entries : [];
+      framework[firstBlock] = { ...block, Entries: [...existing, ...added] };
+    } else {
+      framework.push({ Type: DECIMAL_CONSTANTS, Entries: added });
+    }
+  }
+
+  const next: Record<string, unknown> = { ...ws, Framework: framework };
+  if (Array.isArray(ws.ContentFields)) {
+    const kept = ws.ContentFields.filter(
+      (entry) => !(isRecord(entry) && typeof entry.Name === "string" && names.has(entry.Name.trim())),
+    );
+    if (kept.length > 0) next.ContentFields = kept;
+    else delete next.ContentFields;
+  }
+  return next;
+}
+
+/**
+ * Names of base heights a world structure declares only in the legacy
+ * `ContentFields` list. Hytale 0.8.1 reads each of them as 0.
+ */
+export function legacyOnlyBaseHeightNames(ws: Record<string, unknown>): string[] {
+  const legacy: Record<string, number> = {};
+  readNamedNumbers(ws.ContentFields, legacy, ["Y", "Value"]);
+  const current = parseContentFieldsFromWorldStructure({ Framework: ws.Framework });
+  return Object.keys(legacy).filter((name) => !(name in current));
+}
+
+/**
+ * Moves legacy `ContentFields` heights into `Framework` DecimalConstants, the
+ * layout the game reads. A name Framework already defines keeps its Framework
+ * value. Returns the input unchanged when there is nothing to move.
+ */
+export function migrateContentFieldsToFramework(
+  ws: Record<string, unknown>,
+): Record<string, unknown> {
+  if (!Array.isArray(ws.ContentFields)) return ws;
+  const legacy: Record<string, number> = {};
+  readNamedNumbers(ws.ContentFields, legacy, ["Y", "Value"]);
+  if (Object.keys(legacy).length === 0) return ws;
+  const current = parseContentFieldsFromWorldStructure({ Framework: ws.Framework });
+  return withBaseHeights(ws, { ...legacy, ...current });
 }
 
 /**

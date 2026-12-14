@@ -20,7 +20,7 @@ import {
  */
 export function useGraphDiagnostics() {
   const channel = useSettingsStore((s) => s.hytaleAssetSourceChannel);
-  const { nodes, edges, biomeConfig, editingContext, biomeRanges, noiseRangeConfig } = useEditorStore(
+  const { nodes, edges, biomeConfig, editingContext, biomeRanges, noiseRangeConfig, originalWrapper } = useEditorStore(
     useShallow((s) => ({
       nodes: s.nodes,
       edges: s.edges,
@@ -28,6 +28,7 @@ export function useGraphDiagnostics() {
       editingContext: s.editingContext,
       biomeRanges: s.biomeRanges,
       noiseRangeConfig: s.noiseRangeConfig,
+      originalWrapper: s.originalWrapper,
     })),
   );
   const { currentFile, projectPath } = useProjectStore(
@@ -114,6 +115,7 @@ export function useGraphDiagnostics() {
             biomeRanges,
             noiseRangeConfig,
             projectBiomeNames,
+            worldStructure: originalWrapper,
           })
           : [];
       setDiagnostics([...noiseRangeDiags, ...biomeDiags, ...graphDiags]);
@@ -122,5 +124,5 @@ export function useGraphDiagnostics() {
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
     };
-  }, [nodes, edges, biomeConfig, editingContext, biomeRanges, noiseRangeConfig, projectBiomeNames, currentFile, knownAssetNames, channel, setDiagnostics]);
+  }, [nodes, edges, biomeConfig, editingContext, biomeRanges, noiseRangeConfig, originalWrapper, projectBiomeNames, currentFile, knownAssetNames, channel, setDiagnostics]);
 }

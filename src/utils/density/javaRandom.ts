@@ -110,7 +110,10 @@ export function deriveNodeSeed(...keyChain: string[]): number {
  */
 export function worldSeedKey(worldSeed: string): string {
   const text = worldSeed.trim();
-  if (!/^-?\d+$/.test(text)) return worldSeed;
+  // Only spaces is no seed at all, not a key made of spaces.
+  if (text === "") return "";
+  // Java's Long.parseLong accepts a leading plus sign, so "+5" is the number 5.
+  if (!/^[+-]?\d+$/.test(text)) return worldSeed;
   return BigInt.asIntN(32, BigInt(text)).toString();
 }
 

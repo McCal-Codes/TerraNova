@@ -45,6 +45,12 @@ describe("world seed key", () => {
     expect(worldSeedKey("2147483648")).toBe("-2147483648");
   });
 
+  it("reads a leading plus sign as a number and only spaces as no seed", () => {
+    expect(worldSeedKey("+5")).toBe("5");
+    expect(worldSeedKey(" 42 ")).toBe("42");
+    expect(worldSeedKey("   ")).toBe("");
+  });
+
   it("leaves 32 bit numbers, names and the empty seed alone", () => {
     expect(worldSeedKey("12345")).toBe("12345");
     expect(worldSeedKey("-7")).toBe("-7");

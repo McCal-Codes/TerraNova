@@ -65,7 +65,8 @@ const handleSplineFunction: NodeHandler = (ctx, fields, inputs, x, y, z) => {
  * Min, removed the terrain above it.
  */
 const handleGraph: NodeHandler = (_ctx, fields) => {
-  return Number(fields.BackgroundValue ?? 0);
+  const value = Number(fields.BackgroundValue ?? 0);
+  return Number.isFinite(value) ? value : 0;
 };
 
 export function buildSimpleHandlers(): Map<string, NodeHandler> {

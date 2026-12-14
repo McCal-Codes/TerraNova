@@ -28,6 +28,12 @@ describe("Graph density node", () => {
     expect(ctx.evaluate(ctx.rootId, 0, 64, 0)).toBe(0.5);
   });
 
+  it("reads 0, not NaN, when the background value is not a number", () => {
+    const { nodes, edges } = jsonToGraph({ Type: "Graph", BackgroundValue: "high" } as never);
+    const ctx = createEvaluationContext(nodes, edges)!;
+    expect(ctx.evaluate(ctx.rootId, 0, 64, 0)).toBe(0);
+  });
+
   it("is marked as an approximation, because the graph's caves are not carved", () => {
     expect(getEvalStatus("Graph")).toBe(EvalStatus.Approximated);
   });

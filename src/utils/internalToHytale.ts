@@ -31,7 +31,7 @@ import {
 } from "@/utils/nodeEditorMetadata";
 import type { LayoutOffset, ImportLayoutMode } from "@/utils/applyHytaleImportLayout";
 import { prepareBiomeSectionNodesForExport } from "@/utils/sectionExportOffsets";
-import { getSchemaCategory } from "@/schema/schemaLoader";
+import { getSchemaCategory, takesVectorProvider } from "@/schema/schemaLoader";
 import { stripEditorPrefix } from "@/schema/categoryPrefixes";
 import { AssetCategory } from "@/schema/types";
 
@@ -897,6 +897,14 @@ function collectNamedInputs(
     }
   }
 
+  // Extra inputs the type does not read stay behind the ones it does
+  if (inputs.length > 0 && Array.isArray(remaining.Inputs)) {
+    for (const extra of remaining.Inputs as V2Asset[]) {
+      inputs.push(transformNode(extra, { ...ctx, parentField: "Input", category: "density" }));
+    }
+    delete remaining.Inputs;
+  }
+
   // Filter out empty slots
   const compactInputs = inputs.filter((v) => v !== undefined);
 
@@ -1420,6 +1428,31 @@ function transformDensityConditional(
 // ---------------------------------------------------------------------------
 
 export function transformNode(asset: V2Asset, ctx: TransformContext = {}): Record<string, unknown> {
+  const result = convertNode(asset, ctx);
+  // Off stays off, whatever shape the node is written in.
+  return asset.Skip === true ? { ...result, Skip: true } : result;
+}
+
+/**
+ * Writes one nested asset into `field` of its parent. A constant vector comes out
+ * as a bare point, which a port that takes a vector provider cannot read, so
+ * there it is put back inside a Constant provider.
+ */
+function transformField(parentType: string, field: string, asset: V2Asset, ctx: TransformContext): Record<string, unknown> {
+  const result = transformNode(asset, { parentField: field, reactFlowNodes: ctx.reactFlowNodes });
+  if ("Type" in result || !("X" in result) || !takesVectorProvider(parentType, field)) return result;
+  const { Skip, $Comment, ...point } = result;
+  return {
+    $NodeId: generateNodeId("Constant.VectorProvider"),
+    ...($Comment !== undefined ? { $Comment } : {}),
+    Type: "Constant",
+    Skip: Skip === true,
+    Vector: point,
+    ...(asset.ExportAs ? { ExportAs: asset.ExportAs } : {}),
+  };
+}
+
+function convertNode(asset: V2Asset, ctx: TransformContext): Record<string, unknown> {
   const inspectorComment = readInspectorComment(asset as Record<string, unknown>);
   const internalType = stripEditorPrefix(asset.Type);
   const category = inferCategory(ctx.parentField, asset.Type, ctx.category);
@@ -1577,11 +1610,12 @@ export function transformNode(asset: V2Asset, ctx: TransformContext = {}): Recor
   }
 
   // Floor / Ceiling: internal "Floor"/"Ceiling" field → V2 "Limit"
-  if (hytaleType === "Floor" && "Floor" in transformedFields) {
+  // (a Floor pattern's own "Floor" field is another pattern, not a limit)
+  if (hytaleType === "Floor" && category === "density" && "Floor" in transformedFields) {
     transformedFields.Limit = transformedFields.Floor;
     delete transformedFields.Floor;
   }
-  if (hytaleType === "Ceiling" && "Ceiling" in transformedFields) {
+  if (hytaleType === "Ceiling" && category === "density" && "Ceiling" in transformedFields) {
     transformedFields.Limit = transformedFields.Ceiling;
     delete transformedFields.Ceiling;
   }
@@ -1897,7 +1931,7 @@ export function transformNode(asset: V2Asset, ctx: TransformContext = {}): Recor
       value && typeof value === "object" && !Array.isArray(value) &&
       "Type" in (value as Record<string, unknown>)
     ) {
-      output[key] = transformNode(value as V2Asset, { parentField: key, reactFlowNodes: ctx.reactFlowNodes });
+      output[key] = transformField(hytaleType, key, value as V2Asset, ctx);
       continue;
     }
 
@@ -1908,7 +1942,7 @@ export function transformNode(asset: V2Asset, ctx: TransformContext = {}): Recor
       "Type" in value[0]
     ) {
       output[key] = value.map((item) =>
-        transformNode(item as V2Asset, { parentField: key, reactFlowNodes: ctx.reactFlowNodes }),
+        transformField(hytaleType, key, item as V2Asset, ctx),
       );
       continue;
     }
@@ -1928,7 +1962,8 @@ export function transformNode(asset: V2Asset, ctx: TransformContext = {}): Recor
           $NodeId: (d.$NodeId as string | undefined) ?? generateNodeId("Delimiter.DensityDelimited.TintProvider"),
           Tint: {
             ...tint,
-            Type: "Constant",
+            // A band can hold another provider; only one without a type is a plain color.
+            Type: typeof tint.Type === "string" ? stripEditorPrefix(tint.Type) : "Constant",
             $NodeId: (tint.$NodeId as string | undefined) ?? generateNodeId("Constant.TintProvider"),
           },
           Range: {

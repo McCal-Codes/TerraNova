@@ -239,6 +239,14 @@ export const BaseNode = memo(function BaseNode({ id, type, data, selected, categ
             <span className="block text-[10px] font-normal opacity-50">{nodeData.type}</span>
           )}
         </div>
+        {nodeData.fields?.Skip === true && (
+          <span
+            className="shrink-0 px-1 py-px rounded text-[11px] font-bold leading-none bg-black/60 text-white"
+            title="This node is skipped: the game ignores it and everything feeding it. Turn Skip off in Properties to use it."
+          >
+            SKIPPED
+          </span>
+        )}
         {inspectorNote && (
           <span
             className="shrink-0 px-1 py-px rounded text-[10px] font-bold leading-none"

@@ -145,6 +145,32 @@ export type NodeHandler = (
 
 /* ── Factory ──────────────────────────────────────────────────────── */
 
+/**
+ * Density types whose game asset calls `DensityAsset.buildInputs(argument, true)`,
+ * which leaves skipped inputs out of the list, so a skipped factor does not turn a
+ * product into 0. Every other type builds a skipped input as a constant 0.
+ * `Mix` is one of them too, but has named inputs here and is handled on its own.
+ */
+const OMITS_SKIPPED_INPUTS = new Set(["Sum", "Multiplier", "Min", "Max", "MultiMix", "Selector", "And", "Or", "Nor", "Xor"]);
+
+function isSkipped(node: Node | undefined): boolean {
+  return (node?.data as { fields?: Record<string, unknown> } | undefined)?.fields?.Skip === true;
+}
+
+/** The same inputs with the skipped ones gone and the later ones moved up. */
+function withoutSkippedInputs(inputs: Map<string, string>, nodeById: Map<string, Node>): Map<string, string> {
+  const kept = new Map<string, string>();
+  const listed: { index: number; source: string }[] = [];
+  for (const [handle, source] of inputs) {
+    const match = /^Inputs\[(\d+)\]$/.exec(handle);
+    if (!match) kept.set(handle, source);
+    else if (!isSkipped(nodeById.get(source))) listed.push({ index: Number(match[1]), source });
+  }
+  if (listed.length + kept.size === inputs.size) return inputs;
+  listed.sort((a, b) => a.index - b.index).forEach(({ source }, index) => kept.set(`Inputs[${index}]`, source));
+  return kept;
+}
+
 export function createEvaluationContext(
   nodes: Node[],
   edges: Edge[],
@@ -172,6 +198,10 @@ export function createEvaluationContext(
   }
 
   const nodeById = new Map(nodes.map((nd) => [nd.id, nd]));
+  for (const [nodeId, inputs] of inputEdges) {
+    const node = nodeById.get(nodeId);
+    if (node && OMITS_SKIPPED_INPUTS.has(getNodeType(node))) inputEdges.set(nodeId, withoutSkippedInputs(inputs, nodeById));
+  }
   const contentFields = options?.contentFields ?? {};
   const worldSeed = worldSeedKey(options?.worldSeed ?? "");
 
@@ -362,6 +392,13 @@ export function createEvaluationContext(
     return evaluateManualCurvePoints(fields.Points as unknown[] | undefined, inputVal);
   }
 
+  function mixHasSkippedInput(inputs: Map<string, string>): boolean {
+    for (const source of inputs.values()) {
+      if (isSkipped(nodeById.get(source))) return true;
+    }
+    return false;
+  }
+
   function evaluate(nodeId: string, x: number, y: number, z: number): number {
     if (visiting.has(nodeId)) return 0; // cycle guard
     visiting.add(nodeId);
@@ -380,7 +417,9 @@ export function createEvaluationContext(
     let result = 0;
 
     const handler = handlers.get(type);
-    if (handler) {
+    if (fields.Skip === true || (type === "Mix" && mixHasSkippedInput(inputs))) {
+      result = 0; // the game builds a skipped density, and a Mix short of an input, as a constant 0
+    } else if (handler) {
       result = handler(ctx, fields, inputs, x, y, z);
     } else if (UNSUPPORTED_TYPES.has(type)) {
       result = 0;

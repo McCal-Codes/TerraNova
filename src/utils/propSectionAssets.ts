@@ -2,6 +2,16 @@ import type { Edge, Node } from "@xyflow/react";
 
 import { graphToJson, graphToJsonMulti } from "@/utils/graphToJson";
 import { jsonToGraph } from "@/utils/jsonToGraph";
+import type { PropMeta } from "@/stores/slices/types";
+
+/** The settings of one Props[] entry, with the game's defaults for missing ones. */
+export function readPropMeta(prop: Record<string, unknown>): PropMeta {
+  return {
+    Runtime: typeof prop.Runtime === "number" ? prop.Runtime : 0,
+    Skip: prop.Skip === true,
+    ...(typeof prop.ContextPrecision === "string" ? { ContextPrecision: prop.ContextPrecision } : {}),
+  };
+}
 
 /**
  * Canonical Hytale prop entry shapes (reference corpus in templates/hytale-release):
@@ -134,12 +144,9 @@ function subgraphJson(
 export function buildPropEntryFromSection(
   sectionNodes: Node[],
   sectionEdges: Edge[],
-  meta: { Runtime: number; Skip: boolean },
+  meta: PropMeta,
 ): Record<string, unknown> {
-  const entry: Record<string, unknown> = {
-    Runtime: meta.Runtime,
-    Skip: meta.Skip,
-  };
+  const entry: Record<string, unknown> = { ...meta };
 
   const distRoot = sectionNodes.find(
     (n) => (n?.data as Record<string, unknown> | undefined)?._biomeField === "PropDistribution",

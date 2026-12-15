@@ -257,6 +257,10 @@ function reverseNoiseFields(
 ): Record<string, unknown> {
   const result = { ...asset };
 
+  // One Frequency can only stand for equal scales. Different ones stay as they are.
+  const scales = ["ScaleX", "ScaleXZ", "ScaleY", "ScaleZ"].filter((name) => name in result).map((name) => result[name]);
+  const sameScales = new Set(scales).size <= 1;
+
   // Scale → Frequency (inverse) for 2D
   if ("Scale" in result && (hytaleType === "SimplexNoise2D" || hytaleType === "CellNoise2D")) {
     const scale = result.Scale as number;
@@ -265,7 +269,7 @@ function reverseNoiseFields(
   }
 
   // ScaleXZ + ScaleY → Frequency for SimplexNoise3D
-  if ("ScaleXZ" in result && hytaleType === "SimplexNoise3D") {
+  if (sameScales && "ScaleXZ" in result && hytaleType === "SimplexNoise3D") {
     const scale = result.ScaleXZ as number;
     result.Frequency = scale !== 0 ? 1 / scale : 1;
     delete result.ScaleXZ;
@@ -273,7 +277,7 @@ function reverseNoiseFields(
   }
 
   // ScaleX + ScaleZ → Frequency for CellNoise2D
-  if ("ScaleX" in result && hytaleType === "CellNoise2D") {
+  if (sameScales && "ScaleX" in result && hytaleType === "CellNoise2D") {
     const scale = result.ScaleX as number;
     result.Frequency = scale !== 0 ? 1 / scale : 1;
     delete result.ScaleX;
@@ -281,7 +285,7 @@ function reverseNoiseFields(
   }
 
   // ScaleX + ScaleY + ScaleZ → Frequency for CellNoise3D
-  if ("ScaleX" in result && hytaleType === "CellNoise3D") {
+  if (sameScales && "ScaleX" in result && hytaleType === "CellNoise3D") {
     const scale = result.ScaleX as number;
     result.Frequency = scale !== 0 ? 1 / scale : 1;
     delete result.ScaleX;
@@ -505,7 +509,8 @@ function reverseBoxPropFields(asset: Record<string, unknown>): Record<string, un
 function reversePositionOffsetFields(asset: Record<string, unknown>): Record<string, unknown> {
   const result = { ...asset };
   if ("OffsetX" in result || "OffsetY" in result || "OffsetZ" in result) {
-    result.Offset = {
+    // The game reads these older fields only when there is no Offset.
+    result.Offset ??= {
       x: (result.OffsetX as number) ?? 0,
       y: (result.OffsetY as number) ?? 0,
       z: (result.OffsetZ as number) ?? 0,
@@ -695,21 +700,14 @@ function distributeInputs(
     return result;
   }
   const handleNames = HYTALE_ARRAY_TO_NAMED[internalType];
-  if (!handleNames) {
-    // No named handles — keep as Inputs[]
+  if (!handleNames || inputs.length > handleNames.length) {
+    // No named handles, or more inputs than the type has (the game ignores the
+    // extra ones): keep them in their places, so an extra cannot replace a real one.
     result.Inputs = inputs;
     return result;
   }
 
-  for (let i = 0; i < inputs.length; i++) {
-    if (i < handleNames.length) {
-      result[handleNames[i]] = inputs[i];
-    } else {
-      // Overflow — shouldn't happen for known types, but keep as array
-      if (!result.Inputs) result.Inputs = [];
-      (result.Inputs as unknown[]).push(inputs[i]);
-    }
-  }
+  for (let i = 0; i < inputs.length; i++) result[handleNames[i]] = inputs[i];
 
   return result;
 }
@@ -842,7 +840,7 @@ function isConditionalChain(queue: Record<string, unknown>[]): boolean {
   const fallback = queue[queue.length - 1];
   if (!fallback || fallback.Type === "FieldFunction" || fallback.Type === "Queue") return false;
   return queue.slice(0, -1).every((entry) => {
-    if (entry?.Type !== "FieldFunction" || entry.ExportAs || !Array.isArray(entry.Delimiters)) return false;
+    if (entry?.Type !== "FieldFunction" || entry.ExportAs || entry.Skip === true || !Array.isArray(entry.Delimiters)) return false;
     const [range, ...others] = entry.Delimiters as Record<string, unknown>[];
     return others.length === 0 && typeof range?.From === "number" && range.To === CONDITIONAL_UPPER_LIMIT;
   });
@@ -955,6 +953,24 @@ function transformNodeToInternal(
   ctx: ImportContext,
   metadata: ImportMetadata,
 ): Record<string, unknown> | string {
+  const result = convertNodeToInternal(asset, ctx, metadata);
+  // A node its author turned off has to stay off, whatever shape it was read into.
+  return asset.Skip === true && typeof result === "object" ? { ...result, Skip: true } : result;
+}
+
+/** Reads a plain X/Y/Z point, or null when the value is something else. */
+function readPoint(value: unknown): { x: number; y: number; z: number } | null {
+  if (!value || typeof value !== "object" || Array.isArray(value) || "Type" in value) return null;
+  const { X, Y, Z } = value as Record<string, unknown>;
+  if (![X, Y, Z].some((component) => typeof component === "number")) return null;
+  return { x: (X as number) ?? 0, y: (Y as number) ?? 0, z: (Z as number) ?? 0 };
+}
+
+function convertNodeToInternal(
+  asset: Record<string, unknown>,
+  ctx: ImportContext,
+  metadata: ImportMetadata,
+): Record<string, unknown> | string {
   // Material leaf: { $NodeId, Solid: "name" } without Type → unwrap to string
   if (!("Type" in asset) && "Solid" in asset) {
     return asset.Solid as string;
@@ -977,11 +993,22 @@ function transformNodeToInternal(
     inferCategoryFromType(hytaleType) ??
     (ctx.parentField ? inferCategoryFromParent(ctx.parentField) : "density");
 
+  // A constant vector provider is one node holding its point
+  const constantVector = hytaleType === "Constant" ? readPoint(asset.Vector) : null;
+  if (constantVector) {
+    return {
+      Type: "Constant",
+      ...(nodeId ? { __hytaleNodeId: nodeId } : {}),
+      Value: constantVector,
+      ...(asset.ExportAs ? { ExportAs: asset.ExportAs } : {}),
+    };
+  }
+
   // Detect Abs(SimplexNoise) compound → collapse to SimplexRidgeNoise
   if (hytaleType === "Abs" && "Inputs" in asset && Array.isArray(asset.Inputs)) {
     const rawInputs = asset.Inputs as Record<string, unknown>[];
     // An exported Abs is imported by name elsewhere, so it has to stay itself.
-    if (rawInputs.length === 1 && rawInputs[0]?.Type && !asset.ExportAs) {
+    if (rawInputs.length === 1 && rawInputs[0]?.Type && !asset.ExportAs && rawInputs[0].Skip !== true) {
       const innerType = rawInputs[0].Type as string;
       if (innerType === "SimplexNoise2D" || innerType === "SimplexNoise3D") {
         const ridgeType = innerType === "SimplexNoise2D" ? "SimplexRidgeNoise2D" : "SimplexRidgeNoise3D";
@@ -998,7 +1025,7 @@ function transformNodeToInternal(
   // Detect Normalizer(YValue) compound → collapse to GradientDensity
   if (hytaleType === "Normalizer" && "Inputs" in asset && Array.isArray(asset.Inputs)) {
     const rawInputs = asset.Inputs as Record<string, unknown>[];
-    if (rawInputs.length === 1 && rawInputs[0]?.Type === "YValue") {
+    if (rawInputs.length === 1 && rawInputs[0]?.Type === "YValue" && rawInputs[0].Skip !== true) {
       const fromMin = (asset.FromMin as number) ?? 0;
       const fromMax = (asset.FromMax as number) ?? DEFAULT_WORLD_HEIGHT;
       return {
@@ -1321,19 +1348,10 @@ function transformNodeToInternal(
 
     // Detect Point3D objects: no Type field, has X/Y/Z numeric fields.
     // Convert to a typed Constant vector so jsonToGraph creates a proper child node.
-    if (
-      value && typeof value === "object" && !Array.isArray(value) &&
-      !("Type" in (value as Record<string, unknown>)) &&
-      "X" in (value as Record<string, unknown>)
-    ) {
-      const pt = value as Record<string, unknown>;
-      if (typeof pt.X === "number" || typeof pt.Y === "number" || typeof pt.Z === "number") {
-        output[key] = {
-          Type: "Constant",
-          Value: { x: (pt.X as number) ?? 0, y: (pt.Y as number) ?? 0, z: (pt.Z as number) ?? 0 },
-        };
-        continue;
-      }
+    const point = readPoint(value);
+    if (point) {
+      output[key] = { Type: "Constant", Value: point };
+      continue;
     }
 
     // Nested asset object

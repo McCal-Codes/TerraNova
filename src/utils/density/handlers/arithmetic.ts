@@ -79,7 +79,7 @@ const handleMultiplier: NodeHandler = (ctx, _fields, inputs, x, y, z) => {
   if (inputs.has("InputA") || inputs.has("InputB")) {
     return ctx.getInput(inputs, "InputA", x, y, z) * ctx.getInput(inputs, "InputB", x, y, z);
   }
-  return prod;
+  return inputs.has("Inputs[0]") ? prod : 0; // MultiplierDensity: no inputs is 0
 };
 
 export function buildArithmeticHandlers(): Map<string, NodeHandler> {

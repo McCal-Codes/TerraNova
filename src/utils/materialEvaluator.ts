@@ -432,6 +432,12 @@ export function evaluateMaterialGraph(
     const fields = getNodeFields(node);
     const inputs = inputEdges.get(nodeId) ?? new Map<string, string>();
 
+    // The game builds a skipped provider as one that gives no material.
+    if (fields.Skip === true) {
+      visiting.delete(nodeId);
+      return null;
+    }
+
     let result: string | null = null;
 
     switch (type) {

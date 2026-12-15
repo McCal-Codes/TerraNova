@@ -37,7 +37,7 @@ export const HYTALE_ARRAY_TO_NAMED: Record<string, string[]> = {
   // 2-input types
   Offset: ["Input", "Offset"],
   GradientWarp: ["Input", "WarpSource"],
-  VectorWarp: ["Input", "WarpVector"],
+  VectorWarp: ["Input", "Magnitude"],
   Amplitude: ["Input", "Amplitude"],
   YSampled: ["Input", "YProvider"],
   WeightedSum: ["Inputs[0]", "Inputs[1]"],
@@ -136,7 +136,7 @@ export const DENSITY_NAMED_TO_ARRAY: Record<string, string[]> = {
   // 2-input types (Sum uses Inputs[] natively via compound handles)
   Offset: ["Input", "Offset"],
   GradientWarp: ["Input", "WarpSource"],
-  VectorWarp: ["Input", "WarpVector"],
+  VectorWarp: ["Input", "Magnitude"],
   Amplitude: ["Input", "Amplitude"],
   YSampled: ["Input", "YProvider"],
   WeightedSum: ["Inputs[0]", "Inputs[1]"],
@@ -248,6 +248,7 @@ export const FIELD_TO_CATEGORY: Record<string, string> = {
   Scanner: "scanner",
   ChildScanner: "scanner",
   Prop: "prop",
+  Props: "prop",
   PropDistribution: "propdistribution",
   PropDistributions: "propdistribution",
   Assignments: "assignment",

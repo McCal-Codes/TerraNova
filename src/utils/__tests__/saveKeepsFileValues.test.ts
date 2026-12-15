@@ -5,7 +5,7 @@ import { normalizeExport, normalizeImport } from "@/utils/fileTypeDetection";
 import { graphToJson } from "@/utils/graphToJson";
 import { internalToHytale, internalToHytaleBiome } from "@/utils/internalToHytale";
 import { jsonToGraph } from "@/utils/jsonToGraph";
-import { buildPropEntryFromSection, buildPropSectionGraph } from "@/utils/propSectionAssets";
+import { buildPropEntryFromSection, buildPropSectionGraph, readPropMeta } from "@/utils/propSectionAssets";
 import { HANDLE_REGISTRY } from "@/nodes/handleRegistry";
 import { getDefaults } from "@/schema/defaults";
 
@@ -195,6 +195,111 @@ describe("material layers", () => {
     const out = normalizeExport(asset);
     expect((out.Inputs as { Type: string }[])[0].Type).toBe("SimplexNoise2D");
     expect(out).not.toHaveProperty("Input");
+  });
+});
+
+describe("values other fields stood in for", () => {
+  /** Opens one asset, takes it through the graph, and writes it out again. */
+  function saved(asset: Record<string, unknown>) {
+    const { nodes, edges } = jsonToGraph(normalizeImport({ $NodeId: "a", ...asset }) as never, 0, 0, "a");
+    return normalizeExport(graphToJson(nodes, edges) as never) as Record<string, never>;
+  }
+  const noise = { Type: "SimplexNoise2D", Seed: "A" };
+
+  it("keeps skipped nodes skipped, and the others on", () => {
+    const out = saved({ Type: "Sum", Inputs: [{ ...noise, Skip: true }, { Type: "Abs", Inputs: [{ ...noise, Skip: true }] }, noise] });
+    const [first, abs, last] = out.Inputs as unknown as { Type: string; Skip: boolean; Inputs: { Skip: boolean }[] }[];
+    expect(first.Skip).toBe(true);
+    expect([abs.Type, abs.Skip, abs.Inputs[0].Skip]).toEqual(["Abs", false, true]);
+    expect(last.Skip).toBe(false);
+  });
+
+  it("keeps a skipped material in a queue skipped", () => {
+    const block = { Type: "Constant", Material: { Solid: "Rock_Stone" } };
+    const field = { Type: "FieldFunction", Skip: true, FieldFunction: noise, Delimiters: [{ From: 0, To: 1000, Material: block }] };
+    const biome = normalizeImport({ $NodeId: "Biome-1", Name: "T", MaterialProvider: {
+      Type: "Solidity", Solid: { Type: "Queue", Queue: [field, { Type: "SpaceAndDepth", Skip: true, Layers: [] }, block] }, Empty: block,
+    } });
+    const { nodes, edges } = jsonToGraph(biome.MaterialProvider as never, 0, 0, "m", "MaterialProvider");
+    const out = internalToHytaleBiome({ ...biome, MaterialProvider: graphToJson(nodes, edges) });
+    const { Queue } = (out.MaterialProvider as { Solid: { Queue: { Type: string; Skip?: boolean }[] } }).Solid;
+    expect(Queue.map((entry) => [entry.Type, entry.Skip === true])).toEqual([["FieldFunction", true], ["SpaceAndDepth", true], ["Constant", false]]);
+  });
+
+  it.each([
+    { Type: "SimplexNoise3D", ScaleXZ: 50, ScaleY: 20 },
+    { Type: "CellNoise3D", ScaleX: 10, ScaleY: 20, ScaleZ: 30 },
+    { Type: "CellNoise2D", ScaleX: 10, ScaleZ: 30 },
+    { Type: "SimplexNoise3D", ScaleXZ: 50, ScaleY: 50 },
+  ])("keeps the scales of %o", (scales) => {
+    const out = saved({ ...scales, Seed: "A" });
+    expect(out).toMatchObject(scales);
+    expect(out).not.toHaveProperty("Frequency");
+  });
+
+  it("writes a constant vector as a provider or a point, whichever the port takes", () => {
+    const out = saved({
+      Type: "Angle",
+      Vector: { X: 1, Y: 2, Z: 3 },
+      VectorProvider: {
+        Type: "ScalarMultiplier",
+        Vector: { Type: "Constant", Vector: { X: 0, Y: 30, Z: -15 } },
+        Scalar: noise,
+      },
+    });
+    expect(out.Vector).toMatchObject({ X: 1, Y: 2, Z: 3 });
+    expect(out.Vector).not.toHaveProperty("Type");
+    expect((out.VectorProvider as { Vector: unknown }).Vector).toMatchObject({ Type: "Constant", Vector: { X: 0, Y: 30, Z: -15 } });
+  });
+
+  it("reads the first input of a node that has too many, and keeps the rest", () => {
+    const inputs = [1, 2, 3].map((Value) => ({ Type: "Constant", Value }));
+    const out = saved({ Type: "Inverter", Inputs: inputs });
+    expect((out.Inputs as unknown as { Value: number }[]).map((input) => input.Value)).toEqual([1, 2, 3]);
+  });
+
+  it("reads the offset the game reads when a position has both forms", () => {
+    const positions = { Type: "Offset", Offset: { X: 0, Y: 49, Z: 0 }, OffsetX: 0, OffsetY: 0, OffsetZ: 0, Positions: { Type: "Imported", Name: "A" } };
+    const biome = normalizeImport({ $NodeId: "Biome-1", Name: "T", Props: [{ PropDistribution: { Type: "Constant", Positions: positions } }] });
+    const { nodes, edges } = buildPropSectionGraph((biome.Props as Record<string, unknown>[])[0], "p");
+    const out = internalToHytaleBiome({ ...biome, Props: [buildPropEntryFromSection(nodes, edges, readPropMeta({}))] });
+    const saved = (out.Props as { PropDistribution: { Positions: Record<string, unknown> } }[])[0].PropDistribution.Positions;
+    expect(saved.OffsetY ?? (saved.Offset as { Y: number }).Y).toBe(49);
+  });
+
+  it("keeps the direction and the strength of a vector warp apart", () => {
+    const out = saved({ Type: "VectorWarp", WarpFactor: 5, WarpVector: { X: 1, Y: 0, Z: 1 }, Inputs: [noise, { Type: "Constant", Value: 2 }] });
+    expect(out.WarpVector).toMatchObject({ X: 1, Y: 0, Z: 1 });
+    expect((out.Inputs as unknown as { Type: string }[]).map((input) => input.Type)).toEqual(["SimplexNoise2D", "Constant"]);
+  });
+
+  it("keeps the offset of a prop and the block of a floor pattern", () => {
+    const stone = { Type: "BlockType", Material: { Solid: "Rock_Stone" } };
+    const prop = { PropDistribution: { Type: "Constant", Positions: { Type: "Imported", Name: "A" },
+      Pattern: { Type: "Floor", Floor: stone, Pattern: stone },
+      Prop: { Type: "Union", Props: [{ Type: "Offset", Offset: { X: 35, Y: 0, Z: 1 }, Prop: { Type: "Imported", Name: "B" } }] } } };
+    const biome = normalizeImport({ $NodeId: "Biome-1", Name: "T", Props: [prop] });
+    const { nodes, edges } = buildPropSectionGraph((biome.Props as Record<string, unknown>[])[0], "p");
+    const out = internalToHytaleBiome({ ...biome, Props: [buildPropEntryFromSection(nodes, edges, readPropMeta({}))] });
+    const saved = (out.Props as { PropDistribution: typeof prop.PropDistribution }[])[0].PropDistribution;
+    expect(saved.Prop.Props[0].Offset).toMatchObject({ X: 35, Y: 0, Z: 1 });
+    expect(saved.Pattern).toMatchObject({ Type: "Floor", Floor: { Type: "BlockType", Material: { Solid: "Rock_Stone" } } });
+    expect(saved.Pattern).not.toHaveProperty("Limit");
+  });
+
+  it("keeps a tint band that holds another provider", () => {
+    const range = { MinInclusive: -1, MaxExclusive: 1 };
+    const inner = { Type: "DensityDelimited", Density: noise, Delimiters: [{ Tint: { Type: "Constant", Color: "#123456" }, Range: range }] };
+    const biome = normalizeImport({ $NodeId: "Biome-1", Name: "T", TintProvider: { Type: "DensityDelimited", Density: noise, Delimiters: [{ Tint: inner, Range: range }] } });
+    const out = internalToHytaleBiome(biome);
+    expect((out.TintProvider as { Delimiters: { Tint: unknown }[] }).Delimiters[0].Tint).toMatchObject(inner);
+  });
+
+  it("keeps a prop entry's context precision, and adds none", () => {
+    const graph = buildPropSectionGraph({ PropDistribution: { Type: "Imported", Name: "A" } }, "p");
+    const entry = (prop: Record<string, unknown>) => buildPropEntryFromSection(graph.nodes, graph.edges, readPropMeta(prop));
+    expect(entry({ Runtime: 2, ContextPrecision: "Chunk" })).toMatchObject({ Runtime: 2, Skip: false, ContextPrecision: "Chunk" });
+    expect(entry({ Runtime: 2 })).not.toHaveProperty("ContextPrecision");
   });
 });
 

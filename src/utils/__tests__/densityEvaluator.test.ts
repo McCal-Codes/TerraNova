@@ -1534,7 +1534,7 @@ describe("DENSITY_NAMED_TO_ARRAY completeness", () => {
   const MULTI_INPUT_TYPES: [string, string[]][] = [
     ["Offset", ["Input", "Offset"]],
     ["GradientWarp", ["Input", "WarpSource"]],
-    ["VectorWarp", ["Input", "WarpVector"]],
+    ["VectorWarp", ["Input", "Magnitude"]],
     ["Amplitude", ["Input", "Amplitude"]],
     ["YSampled", ["Input", "YProvider"]],
     ["WeightedSum", ["Inputs[0]", "Inputs[1]"]],

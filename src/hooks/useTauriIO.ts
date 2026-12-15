@@ -34,7 +34,7 @@ import { mergeImportGraph } from "@/utils/importAnnotations";
 import { buildImportLayoutOptions } from "@/utils/importLayout";
 import type { ImportLayoutMode, LayoutOffset } from "@/utils/applyHytaleImportLayout";
 import { extractNoiseRangeFromWorldStructure } from "@/utils/applyWorldStructureImport";
-import { buildPropEntryFromSection, buildPropSectionGraph } from "@/utils/propSectionAssets";
+import { buildPropEntryFromSection, buildPropSectionGraph, readPropMeta } from "@/utils/propSectionAssets";
 import { sortPropSectionKeys } from "@/utils/propSectionKeys";
 import {
   collectBiomeSectionNodeIds,
@@ -320,10 +320,7 @@ async function extractBiomeSections(
     // be able to tell "no MapColor" apart from a colour someone chose.
     MapColor: typeof wrapper.MapColor === "string" ? wrapper.MapColor : undefined,
     propMeta: Array.isArray(props)
-      ? (props as Record<string, unknown>[]).map((p) => ({
-          Runtime: (p.Runtime as number) ?? 0,
-          Skip: (p.Skip as boolean) ?? false,
-        }))
+      ? (props as Record<string, unknown>[]).map(readPropMeta)
       : [],
   };
 

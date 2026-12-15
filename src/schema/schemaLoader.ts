@@ -99,6 +99,22 @@ if (positionFilter) {
   };
 }
 
+/** "Type.Field" of every port the game reads a vector provider from. */
+const vectorProviderPorts = new Set(
+  Object.values(registryNodes).flatMap((node) =>
+    node.inputs
+      .filter((port) => port.handleType === "VectorProvider")
+      .map((port) => `${node.nodeType}.${port.id}`)),
+);
+
+/**
+ * Whether a field takes a vector provider (a typed node) rather than a plain
+ * X/Y/Z point. The same constant is written differently for the two.
+ */
+export function takesVectorProvider(bareType: string, field: string): boolean {
+  return vectorProviderPorts.has(`${bareType}.${field}`);
+}
+
 function nodeMatchesExpectedCategory(node: BundleNode, typeKey: string): boolean {
   const expected = expectedBundleCategory(typeKey);
   if (!expected) return true;

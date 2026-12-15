@@ -138,6 +138,8 @@ export function evaluatePositions(
     const fields = (data.fields as Record<string, unknown>) ?? {};
     const inputs = inputEdges.get(nodeId) ?? new Map<string, string>();
 
+    if (fields.Skip === true) return []; // as in the game: no positions
+
     let result: EvaluatedPosition[];
 
     switch (type) {

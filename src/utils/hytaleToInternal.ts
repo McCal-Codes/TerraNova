@@ -517,13 +517,6 @@ function reversePositionOffsetFields(asset: Record<string, unknown>): Record<str
   return result;
 }
 
-function reverseCacheFields(asset: Record<string, unknown>): Record<string, unknown> {
-  const result = { ...asset };
-  delete result.Capacity;
-  delete result.ExportAs;
-  return result;
-}
-
 function reverseMesh2DPositionFields(asset: Record<string, unknown>): Record<string, unknown> {
   const result = { ...asset };
   if ("PointGenerator" in result && typeof result.PointGenerator === "object") {
@@ -1256,11 +1249,6 @@ function transformNodeToInternal(
   if (hytaleType === "ZOverride" && "Value" in processedFields) {
     processedFields.OverrideZ = processedFields.Value;
     delete processedFields.Value;
-  }
-
-  // Cache
-  if (hytaleType === "Cache" && category === "density") {
-    processedFields = reverseCacheFields(processedFields);
   }
 
   // ColumnLinear scanner

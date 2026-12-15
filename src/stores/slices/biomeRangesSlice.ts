@@ -1,6 +1,5 @@
 import { emit } from "../storeEvents";
 import { getMutateAndCommit } from "./historySlice";
-import { normalizeRanges } from "@/utils/biomeRangeDomain";
 import type {
   SliceCreator,
   BiomeRangesSliceState,
@@ -30,12 +29,13 @@ export const createBiomeRangesSlice: SliceCreator<BiomeRangesSliceState> = (set)
   return {
     ...biomeRangesInitialState,
 
-    setBiomeRanges: (ranges) => set({ biomeRanges: normalizeRanges(ranges) }),
+    // Ranges are stored exactly as given: saving writes them back to the file.
+    setBiomeRanges: (ranges) => set({ biomeRanges: [...ranges] }),
 
     bulkUpdateBiomeRanges: (ranges, label) => {
       const mutateAndCommit = getMutateAndCommit();
       mutateAndCommit(
-        () => ({ biomeRanges: normalizeRanges(ranges) }),
+        () => ({ biomeRanges: [...ranges] }),
         label,
       );
       markDirty();

@@ -679,7 +679,8 @@ function transformMesh2DPositionFields(asset: Record<string, unknown>): Record<s
   return result;
 }
 
-function transformCacheFields(asset: Record<string, unknown>): Record<string, unknown> {
+/** The retired single-value cache types become a Cache that holds one value. */
+function transformLegacyCacheFields(asset: Record<string, unknown>): Record<string, unknown> {
   const result = { ...asset };
   if (!("Capacity" in result)) result.Capacity = 1;
   return result;
@@ -1659,9 +1660,9 @@ export function transformNode(asset: V2Asset, ctx: TransformContext = {}): Recor
     delete transformedFields.OverrideZ;
   }
 
-  // Cache
-  if (hytaleType === "Cache") {
-    transformedFields = transformCacheFields(transformedFields);
+  // Cache: a real Cache keeps its own Capacity; only the retired types need one added.
+  if (hytaleType === "Cache" && internalType !== "Cache") {
+    transformedFields = transformLegacyCacheFields(transformedFields);
   }
 
   if (hytaleType === "Exported" && category === "density") {

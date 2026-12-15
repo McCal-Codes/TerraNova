@@ -33,6 +33,7 @@ import { extractPreservedNodeEditorMetadata } from "@/utils/nodeEditorMetadata";
 import { mergeImportGraph } from "@/utils/importAnnotations";
 import { buildImportLayoutOptions } from "@/utils/importLayout";
 import type { ImportLayoutMode, LayoutOffset } from "@/utils/applyHytaleImportLayout";
+import { extractNoiseRangeFromWorldStructure } from "@/utils/applyWorldStructureImport";
 import { buildPropEntryFromSection, buildPropSectionGraph } from "@/utils/propSectionAssets";
 import { sortPropSectionKeys } from "@/utils/propSectionKeys";
 import {
@@ -576,8 +577,7 @@ export function useTauriIO() {
             const store = useEditorStore.getState();
 
             // Extract biome ranges
-            const biomes = Array.isArray(typed.Biomes) ? typed.Biomes as { Biome: string; Min: number; Max: number }[] : [];
-            store.setBiomeRanges(biomes.map((b) => ({ Biome: b.Biome, Min: b.Min, Max: b.Max })));
+            store.setBiomeRanges(extractNoiseRangeFromWorldStructure(typed).biomeRanges);
 
             // Extract config
             store.setNoiseRangeConfig({

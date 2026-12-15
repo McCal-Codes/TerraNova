@@ -205,11 +205,17 @@ export function normalizeExport(
   preservedMetadata?: PreservedNodeEditorMetadata | null,
 ): Record<string, unknown> {
   if ("Type" in content) {
-    return internalToHytale(
+    const result = internalToHytale(
       content as { Type: string; [key: string]: unknown },
       nodes,
       preservedMetadata,
     );
+    // Spawn positions are never turned into a graph, so they are still in the
+    // game's format. Converting them again would read them as density nodes.
+    if (content.Type === "NoiseRange" && "SpawnPositions" in content) {
+      result.SpawnPositions = content.SpawnPositions;
+    }
+    return result;
   }
   return content;
 }

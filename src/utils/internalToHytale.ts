@@ -709,7 +709,7 @@ function transformDensityBasedFields(
   if ("PositionProvider" in result) {
     result.Positions = result.PositionProvider;
     delete result.PositionProvider;
-  } else {
+  } else if (!("Positions" in result)) {
     // Add default Mesh2D Positions if not present
     result.Positions = { Type: "Mesh2D", Resolution: 8, Jitter: 0.4 };
   }

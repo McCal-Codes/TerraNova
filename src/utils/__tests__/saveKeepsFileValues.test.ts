@@ -28,6 +28,43 @@ describe("biome ranges", () => {
   });
 });
 
+describe("spawn positions", () => {
+  // As in the shipped Zone3_Taiga1 world structure.
+  const spawnPositions = {
+    Type: "Offset",
+    Offset: { X: 0, Y: -2147483648, Z: 0 },
+    Positions: {
+      Type: "FieldFunction",
+      FieldFunction: { Type: "Imported", Name: "Biome-Map" },
+      Delimiters: [{ Min: -2, Max: 0 }],
+      Positions: { Type: "Imported", Name: "Spawns-Default" },
+    },
+  };
+
+  it("are saved exactly as the file has them", () => {
+    const saved = normalizeExport({
+      Type: "NoiseRange",
+      DefaultBiome: "Oceans",
+      Biomes: shippedRanges,
+      Density: { Type: "Constant", Value: 1 },
+      SpawnPositions: structuredClone(spawnPositions),
+    });
+    expect(saved.SpawnPositions).toEqual(spawnPositions);
+  });
+
+  it("are not added to a world structure without them", () => {
+    expect(normalizeExport({ Type: "NoiseRange", Biomes: [] })).not.toHaveProperty("SpawnPositions");
+  });
+});
+
+it("a position filter keeps the positions it already has", () => {
+  const saved = normalizeExport({
+    Type: "Occurrence",
+    Positions: { Type: "FieldFunction", Positions: { Type: "Imported", Name: "Spawns-Default" } },
+  });
+  expect(saved.Positions).toMatchObject({ Positions: { Type: "Imported", Name: "Spawns-Default" } });
+});
+
 describe("Cache", () => {
   const id = (name: string) => `${name}-00000000-0000-0000-0000-000000000000`;
 

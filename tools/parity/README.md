@@ -242,6 +242,18 @@ Open, in rough order of size:
   transition distance of 16 has been measured, and what
   `MaxBiomeEdgeDistance` adds is not known. `TN_PARITY_EVERY=N` scores every
   Nth chunk for a quick run.
+- **Biome map nodes.** Read from `HytaleServer.jar` with `javap -p -c`, not
+  measured in a world: `Selector` takes inputs [then, else, condition] and
+  returns input 0 when input 2 is not exactly 0; the comparison nodes return 1
+  or 0; `PositionsCellNoise` asks its position provider for every position
+  within `MaxDistance`, keeps the two closest, and `CellValue` evaluates its
+  density at the closest one. `TriangularGrid2d` puts columns `sqrt(0.75)`
+  apart with even columns shifted half a step along Z; `Offset` and `Scaler`
+  apply inside out. `Jitter2d` seeds a `FastRandom` with `RngField.get` of the
+  position and moves it by `magnitude * sqrt(nextDouble())` at angle
+  `nextDouble() * 2 pi`. The port is `src/utils/density/gamePositions.ts`.
+  `Jitter3d`, `Clusters`, `FieldFunction` and imported position lists are not
+  ported, and the resulting map has not been compared with a generated world.
 - **Caves.** For the tables here the `Graph` content is not evaluated (see `Graph` above).
   Set `TN_PARITY_CAVES=1` to carve the app's approximate network
   (`src/utils/density/caveGraph.ts`). On Debug_Kweebec that removes about

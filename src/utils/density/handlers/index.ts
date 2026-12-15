@@ -12,6 +12,7 @@ import { buildSdfHandlers } from "./sdfs";
 import { buildWarpHandlers } from "./warps";
 import { buildNoiseHandlers } from "./noise";
 import { buildTerrainSpecificHandlers } from "./terrainSpecific";
+import { buildLogicHandlers } from "./logic";
 
 export function buildAllHandlers(): Map<string, NodeHandler> {
   const map = new Map<string, NodeHandler>();
@@ -29,6 +30,7 @@ export function buildAllHandlers(): Map<string, NodeHandler> {
     buildWarpHandlers,
     buildNoiseHandlers,
     buildTerrainSpecificHandlers,
+    buildLogicHandlers,
   ]) {
     for (const [k, v] of build()) {
       map.set(k, v);

@@ -1752,8 +1752,25 @@ export function transformNode(asset: V2Asset, ctx: TransformContext = {}): Recor
         rtObj.Curve = transformedFields.Curve;
         delete transformedFields.Curve;
       }
+      if (rtType === "CellValue") {
+        if ("ReturnDensity" in transformedFields) rtObj.Density = transformedFields.ReturnDensity;
+        if ("ReturnDefaultValue" in transformedFields) rtObj.DefaultValue = transformedFields.ReturnDefaultValue;
+      }
+      // Return type settings carried through an import unchanged (see hytaleToInternal).
+      if (typeof transformedFields.ReturnTypeData === "string") {
+        try {
+          const kept = JSON.parse(transformedFields.ReturnTypeData) as Record<string, unknown>;
+          if (kept.Type === rtType) Object.assign(rtObj, kept);
+        } catch {
+          // not ours to restore
+        }
+      }
       transformedFields.ReturnType = rtObj;
     }
+    // Editor-only fields: their content belongs inside ReturnType, never beside it.
+    delete transformedFields.ReturnDensity;
+    delete transformedFields.ReturnDefaultValue;
+    delete transformedFields.ReturnTypeData;
   }
 
   // SimplexRidgeNoise2D/3D → Abs(SimplexNoise2D/3D) compound node

@@ -1,6 +1,7 @@
 import { memo } from "react";
 import { BaseNode, type TypedNodeProps } from "@/nodes/shared/BaseNode";
 import { AssetCategory } from "@/schema/types";
+import { getHandles } from "@/nodes/handleRegistry";
 import { densityInput, densityOutput, curveInput, vectorInput, positionInput } from "@/nodes/shared/handles";
 import { safeDisplay } from "@/nodes/shared/displayUtils";
 import { SchemaFields } from "@/nodes/shared/SchemaFields";
@@ -12,7 +13,7 @@ const DISTANCE_HANDLES = [curveInput("Curve", "Curve"), densityOutput()];
 const YSAMPLED_HANDLES = [densityInput("Input", "Input"), densityInput("YProvider", "Y Provider"), densityOutput()];
 const GRADIENT_WARP_HANDLES = [densityInput("Input", "Input"), densityInput("WarpSource", "Warp Source"), densityOutput()];
 const VECTOR_WARP_HANDLES = [densityInput("Input", "Input"), densityInput("Magnitude", "Magnitude"), vectorInput("WarpVector", "Warp Vector"), densityOutput()];
-const POSITIONS_CELL_NOISE_HANDLES = [positionInput("Positions", "Positions"), curveInput("ReturnCurve", "Return Curve"), densityOutput()];
+const POSITIONS_CELL_NOISE_HANDLES = getHandles("PositionsCellNoise");
 const POSITIONS_3D_HANDLES = [positionInput("Positions", "Positions"), curveInput("DistanceCurve", "Distance Curve"), densityOutput()];
 const POSITIONS_PINCH_HANDLES = [densityInput("Input", "Density"), positionInput("Positions", "Positions"), curveInput("PinchCurve", "Pinch Curve"), densityOutput()];
 const POSITIONS_TWIST_HANDLES = [densityInput("Input", "Density"), positionInput("Positions", "Positions"), curveInput("TwistCurve", "Twist Curve"), vectorInput("TwistAxis", "Twist Axis"), densityOutput()];

@@ -12,6 +12,7 @@ import { voronoiNoise2D, voronoiNoise3D } from "./voronoiNoise";
 import { findDensityRoot, getNodeType, UNSUPPORTED_TYPES } from "./evalTypes";
 import { buildAllHandlers } from "./handlers";
 import { createCaveGraphEngine, type CaveGraphEngine, type GraphSample } from "./caveGraph";
+import type { FrameworkPositions, PositionEnumerator } from "./gamePositions";
 
 /* ── Types ────────────────────────────────────────────────────────── */
 
@@ -48,6 +49,12 @@ export interface EvaluationOptions {
   graphGenerators?: Record<string, unknown>;
   /** Set by the cave graph engine on the contexts of its content densities. */
   graphSample?: GraphSample;
+  /**
+   * Position lists the world structure defines under `Framework`, by name
+   * (see `frameworkPositionsOf`). Lets `PositionsCellNoise` place its cells
+   * where the game does when it names one of them.
+   */
+  frameworkPositions?: FrameworkPositions;
 }
 
 export interface EvaluationContext {
@@ -122,6 +129,11 @@ export interface EvalCtx {
 
   /** Lazy cache for position-warp preview (PositionsPinch / PositionsTwist). */
   positionListCache?: Map<string, EvaluatedPosition[]>;
+
+  /** World structure position lists a `Framework` position node can name. */
+  frameworkPositions?: FrameworkPositions;
+  /** Compiled game position layouts by source node id; null = not reproducible. */
+  positionEnumerators: Map<string, PositionEnumerator | null>;
 }
 
 export type NodeHandler = (
@@ -235,8 +247,10 @@ export function createEvaluationContext(
     importResolving.add(name);
     const created = createEvaluationContext(graph.nodes, graph.edges, undefined, {
       contentFields,
+      worldSeed: options?.worldSeed,
       externalDensityExports: externalExportGraphs,
       graphGenerators: options?.graphGenerators,
+      frameworkPositions: options?.frameworkPositions,
     });
     importResolving.delete(name);
     if (created) {
@@ -280,6 +294,8 @@ export function createEvaluationContext(
     importResolving,
     resolveExternalImport,
     memoCache,
+    frameworkPositions: options?.frameworkPositions,
+    positionEnumerators: new Map(),
     graphSample: options?.graphSample,
     caveGraphs: options?.graphGenerators
       ? createCaveGraphEngine({

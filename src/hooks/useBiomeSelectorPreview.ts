@@ -7,6 +7,7 @@ import {
   type BiomeSelectorMapResult,
 } from "@/utils/biomeSelectorPreview";
 import { buildDensityEvalOptions } from "@/utils/buildDensityEvalOptions";
+import { frameworkPositionsOf } from "@/utils/density/gamePositions";
 import { useEditorStore } from "@/stores/editorStore";
 import { useProjectStore } from "@/stores/projectStore";
 
@@ -60,6 +61,8 @@ export function useBiomeSelectorPreview(options: {
             worldSeed: useEditorStore.getState().worldSeed,
             projectPath: useProjectStore.getState().projectPath,
             approximateCaves: false,
+            // Biome tiles sit on a position list the world structure itself defines.
+            frameworkPositions: frameworkPositionsOf(useEditorStore.getState().originalWrapper),
           });
           if (cancelled) return;
           setMap(buildBiomeSelectorMap(nodes, edges, ranges, { resolution, defaultBiome, evalOptions }));

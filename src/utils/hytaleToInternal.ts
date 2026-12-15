@@ -1327,6 +1327,14 @@ function transformNodeToInternal(
       processedFields.ReturnType = (rt.Type as string) ?? "Distance";
       if (rt.Type === "Curve" && rt.Curve) {
         processedFields.ReturnCurve = rt.Curve;
+      } else if (rt.Type === "CellValue") {
+        // The density each cell samples at its own position, and the value where no cell is in reach.
+        if (rt.Density) processedFields.ReturnDensity = rt.Density;
+        if (typeof rt.DefaultValue === "number") processedFields.ReturnDefaultValue = rt.DefaultValue;
+      } else if (Object.keys(rt).some((key) => key !== "Type" && !key.startsWith("$"))) {
+        // Settings this editor has no fields for (the Density return type's
+        // delimiters, for one) ride along as text so a save writes them back.
+        processedFields.ReturnTypeData = JSON.stringify(rt);
       }
     }
     // Normalize: when ReturnType is the string "Curve" with a top-level Curve field,

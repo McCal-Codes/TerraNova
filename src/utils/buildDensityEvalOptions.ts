@@ -1,4 +1,5 @@
 import type { Node, Edge } from "@xyflow/react";
+import type { FrameworkPositions } from "@/utils/density/gamePositions";
 import type { EvaluationOptions } from "@/utils/densityEvaluator";
 import {
   collectExternalImportedNames,
@@ -24,6 +25,8 @@ export interface BuildDensityEvalOptionsParams {
   biomeSections?: Record<string, { nodes: Node[]; edges: Edge[] }> | null;
   /** Carve approximate caves for Graph nodes. Defaults to the preview setting. */
   approximateCaves?: boolean;
+  /** Position lists from the world structure's Framework (see `frameworkPositionsOf`). */
+  frameworkPositions?: FrameworkPositions;
 }
 
 /** How many imports deep the loader follows before giving up on a cycle. */
@@ -94,5 +97,8 @@ export async function buildDensityEvalOptions(
       ? { externalDensityExports }
       : {}),
     ...(Object.keys(graphGenerators).length > 0 ? { graphGenerators } : {}),
+    ...(params.frameworkPositions && Object.keys(params.frameworkPositions).length > 0
+      ? { frameworkPositions: params.frameworkPositions }
+      : {}),
   };
 }

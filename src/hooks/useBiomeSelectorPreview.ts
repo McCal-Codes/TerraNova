@@ -6,6 +6,9 @@ import {
   biomeSelectorMapToImageData,
   type BiomeSelectorMapResult,
 } from "@/utils/biomeSelectorPreview";
+import { buildDensityEvalOptions } from "@/utils/buildDensityEvalOptions";
+import { useEditorStore } from "@/stores/editorStore";
+import { useProjectStore } from "@/stores/projectStore";
 
 export function useBiomeSelectorPreview(options: {
   nodes: Node[];
@@ -46,21 +49,32 @@ export function useBiomeSelectorPreview(options: {
     }
 
     setLoading(true);
+    let cancelled = false;
     const timer = setTimeout(() => {
-      try {
-        const next = buildBiomeSelectorMap(nodes, edges, ranges, {
-          resolution,
-          defaultBiome,
-        });
-        setMap(next);
-      } catch {
-        setMap(null);
-      } finally {
-        setLoading(false);
-      }
+      void (async () => {
+        try {
+          // The game's regions pick biomes with an Imported density, so load what it names.
+          const evalOptions = await buildDensityEvalOptions({
+            nodes,
+            edges,
+            worldSeed: useEditorStore.getState().worldSeed,
+            projectPath: useProjectStore.getState().projectPath,
+            approximateCaves: false,
+          });
+          if (cancelled) return;
+          setMap(buildBiomeSelectorMap(nodes, edges, ranges, { resolution, defaultBiome, evalOptions }));
+        } catch {
+          if (!cancelled) setMap(null);
+        } finally {
+          if (!cancelled) setLoading(false);
+        }
+      })();
     }, debounceMs);
 
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [fingerprint, enabled, nodes, edges, ranges, defaultBiome, resolution, debounceMs]);
 
   const imageData = useMemo(() => {

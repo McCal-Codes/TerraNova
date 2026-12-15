@@ -1,6 +1,7 @@
 import type { Node, Edge } from "@xyflow/react";
 import type { BiomeRangeEntry } from "@/stores/slices/types";
 import { evaluateDensityGrid } from "@/utils/density/evaluateGrid";
+import type { EvaluationOptions } from "@/utils/densityEvaluator";
 import { resolveBiomeAt, resolveBiomeIndexAt } from "@/utils/biomeRangeDomain";
 import { biomeColor } from "@/utils/biomeRangeColors";
 import { biomeBlendAt } from "@/utils/biomeBlend";
@@ -24,6 +25,8 @@ export interface BuildBiomeSelectorMapOptions {
   rangeMax?: number;
   defaultBiome?: string;
   rootNodeId?: string;
+  /** Seed and resolved imports, so a selector that is an Imported density evaluates. */
+  evalOptions?: EvaluationOptions;
 }
 
 function hslToRgb(hsl: string): [number, number, number] {
@@ -76,6 +79,7 @@ export function buildBiomeSelectorMap(
     rangeMax,
     0,
     options?.rootNodeId,
+    options?.evalOptions,
   );
 
   const biomeNames = [...ranges.map((r) => r.Biome)];

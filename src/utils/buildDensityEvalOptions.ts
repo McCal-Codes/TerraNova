@@ -26,6 +26,9 @@ export interface BuildDensityEvalOptionsParams {
   approximateCaves?: boolean;
 }
 
+/** How many imports deep the loader follows before giving up on a cycle. */
+const MAX_IMPORT_DEPTH = 8;
+
 function mergeImportGraph(
   nodes: Node[],
   edges: Edge[],
@@ -47,8 +50,19 @@ export async function buildDensityEvalOptions(
   const merged = mergeImportGraph(nodes, edges, biomeSections);
   const importNames = collectExternalImportedNames(merged.nodes, merged.edges);
 
-  if (loadMissing && importNames.length > 0) {
-    await ensureDensityExportsLoaded(importNames, projectPath ?? null);
+  // An export can import others (the game's Biome-Map does), so follow the chain.
+  let pending = importNames.slice();
+  for (let depth = 0; pending.length > 0 && depth < MAX_IMPORT_DEPTH; depth++) {
+    if (loadMissing) await ensureDensityExportsLoaded(pending, projectPath ?? null);
+    const loaded = resolveDensityExportsFromCache(pending);
+    pending = [];
+    for (const graph of Object.values(loaded)) {
+      for (const name of collectExternalImportedNames(graph.nodes, graph.edges)) {
+        if (importNames.includes(name)) continue;
+        importNames.push(name);
+        pending.push(name);
+      }
+    }
   }
 
   const externalDensityExports = importNames.length > 0

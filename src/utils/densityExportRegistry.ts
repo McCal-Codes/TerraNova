@@ -151,20 +151,82 @@ async function tryLoadDensityFile(absolutePath: string, exportName: string): Pro
   }
 }
 
+/** Export bodies found under one pack's Density folder, by `ExportAs` name. One scan per pack. */
+const densityFolderScans = new Map<string, { at: number; scan: Promise<Map<string, Record<string, unknown>>> }>();
+/** A scan is reused this long, so a file added to the project is found without a restart. */
+const DENSITY_SCAN_TTL_MS = 30_000;
+
+async function collectDensityFiles(dir: string, out: string[]): Promise<void> {
+  const walk = async (entries: Awaited<ReturnType<typeof listDirectory>>) => {
+    for (const entry of entries) {
+      if (entry.is_dir) await walk(entry.children ?? (await listDirectory(entry.path)));
+      else if (entry.name.toLowerCase().endsWith(".json")) out.push(entry.path);
+    }
+  };
+  await walk(await listDirectory(dir));
+}
+
+/**
+ * The game resolves an import by the `ExportAs` name, whatever the file is
+ * called and however deep it sits (`Density/Maps/Map_Default.json` exports
+ * `Biome-Map`). So when no file carries the name, read the folder once and
+ * index every export in it.
+ */
+function scanDensityFolder(packRoot: string): Promise<Map<string, Record<string, unknown>>> {
+  const dir = `${packRoot.replace(/\\/g, "/")}/Server/HytaleGenerator/Density`;
+  const cached = densityFolderScans.get(dir);
+  if (cached && Date.now() - cached.at < DENSITY_SCAN_TTL_MS) return cached.scan;
+  const scan = (async () => {
+      const found = new Map<string, Record<string, unknown>>();
+      try {
+        if (!(await pathExists(dir))) return found;
+        const files: string[] = [];
+        await collectDensityFiles(dir, files);
+        for (const file of files.sort()) {
+          try {
+            const perFile = new Map<string, Record<string, unknown>>();
+            walkCollectExports(await readAssetFile(file), perFile);
+            for (const [name, body] of perFile) if (!found.has(name)) found.set(name, body);
+          } catch {
+            // skip unreadable files
+          }
+        }
+      } catch {
+        // folder unavailable (browser dev)
+      }
+      return found;
+    })();
+  densityFolderScans.set(dir, { at: Date.now(), scan });
+  return scan;
+}
+
+async function tryLoadScannedExport(packRoot: string, exportName: string): Promise<boolean> {
+  const body = (await scanDensityFolder(packRoot)).get(exportName);
+  if (!body?.Type) return false;
+  try {
+    runtimeExportIndex.set(exportName, densityJsonToGraph(body, `ext_${exportName}`));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function loadExportFromDisk(exportName: string, projectPath: string | null): Promise<void> {
   const rel = `Server/HytaleGenerator/Density/${exportName}.json`;
-
-  if (projectPath) {
-    const projectFile = `${projectPath.replace(/\\/g, "/")}/${rel}`;
-    if (await tryLoadDensityFile(projectFile, exportName)) return;
-  }
-
+  let cacheRoot: string | null = null;
   try {
-    const cacheRoot = await getHytaleAssetCacheRoot();
-    const cacheFile = `${cacheRoot.replace(/\\/g, "/")}/${rel}`;
-    if (await tryLoadDensityFile(cacheFile, exportName)) return;
+    cacheRoot = await getHytaleAssetCacheRoot();
   } catch {
     // hytale cache unavailable (browser dev)
+  }
+
+  // A file named after the export first, then any file that exports the name.
+  const roots = [projectPath, cacheRoot].filter((root): root is string => Boolean(root));
+  for (const root of roots) {
+    if (await tryLoadDensityFile(`${root.replace(/\\/g, "/")}/${rel}`, exportName)) return;
+  }
+  for (const root of roots) {
+    if (await tryLoadScannedExport(root, exportName)) return;
   }
 }
 
@@ -206,6 +268,7 @@ export async function listCachedDensityExportNames(): Promise<string[]> {
 }
 
 export function clearRuntimeDensityExportCache(): void {
+  densityFolderScans.clear();
   runtimeExportIndex.clear();
   for (const [k, v] of bundledExportIndex) runtimeExportIndex.set(k, v);
 }

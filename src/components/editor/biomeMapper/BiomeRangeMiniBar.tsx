@@ -2,6 +2,11 @@ import { useCallback, useRef } from "react";
 import type { BiomeDragMode } from "@/utils/biomeRangeDomain";
 import { biomeRangePct } from "@/utils/biomeRangeColors";
 
+/** The biome's color, see-through. Works for any CSS color, unlike adding hex digits to one. */
+function fade(color: string, percent: number): string {
+  return `color-mix(in srgb, ${color} ${percent}%, transparent)`;
+}
+
 export function BiomeRangeMiniBar({
   min,
   max,
@@ -35,12 +40,12 @@ export function BiomeRangeMiniBar({
           left: `${left}%`,
           width: `${width}%`,
           minWidth: 14,
-          backgroundColor: isNarrow ? `${color}88` : `${color}55`,
+          backgroundColor: fade(color, isNarrow ? 55 : 35),
           border: isSelected ? `1.5px solid ${color}` : `1px solid ${color}`,
           boxShadow: isSelected
-            ? `0 0 8px ${color}55`
+            ? `0 0 8px ${fade(color, 35)}`
             : isNarrow
-              ? `0 0 4px ${color}44`
+              ? `0 0 4px ${fade(color, 27)}`
               : undefined,
         }}
         onPointerDown={onDragMove}

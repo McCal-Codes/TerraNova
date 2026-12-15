@@ -15,7 +15,9 @@ import {
   type BiomeDragMode,
 } from "@/utils/biomeRangeDomain";
 import { BiomeRangeCoverageStrip } from "./BiomeRangeCoverageStrip";
-import { BiomeRangeRow } from "./BiomeRangeRow";
+import { BiomeRangeRow, biomeRangeColumns } from "./BiomeRangeRow";
+import { biomeMapperLayout } from "@/utils/biomeMapperLayout";
+import { useElementWidth } from "@/hooks/useElementWidth";
 import { BiomeRangeToolbar } from "./BiomeRangeToolbar";
 import { BiomeRangeValidationCallout } from "./BiomeRangeValidationCallout";
 import {
@@ -61,6 +63,12 @@ export function WorldBiomeMapperPanel({
   const { openFile } = useTauriIO();
 
   const isAdvanced = uiMode === "advanced";
+  const pageRef = useRef<HTMLDivElement>(null);
+  const { twoColumns } = biomeMapperLayout(useElementWidth(pageRef), isAdvanced);
+  const highlightedBiome = useUIStore((s) => s.highlightedBiome);
+  const setHighlightedBiome = useUIStore((s) => s.setHighlightedBiome);
+  // The map only shows in advanced mode, and its numbers mean nothing without it.
+  const showMarks = useUIStore((s) => s.biomeMapLabels) !== "off" && isAdvanced && !!mapPanel;
   const [searchQuery, setSearchQuery] = useState("");
   const [sortKey, setSortKey] = useState<SortKey>("min");
   const [sortDir, setSortDir] = useState<SortDir>("asc");
@@ -218,8 +226,8 @@ export function WorldBiomeMapperPanel({
   };
 
   return (
-    <div className="h-full overflow-y-auto bg-tn-surface" style={layoutPickerClearStyle}>
-      <div className="mx-auto flex w-full max-w-lg flex-col gap-4 p-4">
+    <div ref={pageRef} className="h-full overflow-y-auto bg-tn-surface" style={layoutPickerClearStyle}>
+      <div className={`mx-auto flex w-full flex-col gap-4 p-4 ${twoColumns ? "max-w-7xl" : "max-w-2xl"}`}>
         <div className="text-center">
           <div className="flex flex-wrap items-center justify-center gap-2">
             <h2 className="text-lg font-bold text-tn-text">Biome Placement</h2>
@@ -233,6 +241,9 @@ export function WorldBiomeMapperPanel({
           </div>
         </div>
 
+        {/* Side by side when there is room, so the map is in view while its ranges move. */}
+        <div className={twoColumns ? "grid grid-cols-2 items-start gap-4" : "flex flex-col gap-4"}>
+        <div className="flex min-w-0 flex-col gap-4">
         <BiomeMapperSectionCard
           title="Biome ranges"
           accent
@@ -290,26 +301,27 @@ export function WorldBiomeMapperPanel({
             )}
 
             {isAdvanced && (
-              <div className="flex items-center gap-1 border-b border-tn-border pb-1 text-[10px] uppercase tracking-wider text-tn-text-muted">
-                <div className="w-3 shrink-0" />
+              <div className={`${biomeRangeColumns.row} border-b border-tn-border pb-1 text-[11px] text-tn-text-muted`}>
+                {showMarks && <div className={biomeRangeColumns.mark} />}
+                <div className={biomeRangeColumns.swatch} />
                 <button
                   type="button"
-                  className="flex w-[120px] shrink-0 items-center text-left transition-colors hover:text-tn-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-tn-accent"
+                  className="flex min-w-0 max-w-64 flex-[2_1_7rem] items-center text-left transition-colors hover:text-tn-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-tn-accent"
                   onClick={() => handleSort("name")}
                 >
                   Name{sortIndicator("name")}
                 </button>
-                <div className="flex-1 text-center">Range</div>
+                <div className={`${biomeRangeColumns.bar} text-center`}>Range</div>
                 <button
                   type="button"
-                  className="flex w-12 shrink-0 items-center justify-end text-right transition-colors hover:text-tn-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-tn-accent"
+                  className="flex w-14 shrink-0 items-center justify-end text-right transition-colors hover:text-tn-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-tn-accent"
                   onClick={() => handleSort("min")}
                 >
                   Min{sortIndicator("min")}
                 </button>
                 <button
                   type="button"
-                  className="flex w-12 shrink-0 items-center justify-end text-right transition-colors hover:text-tn-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-tn-accent"
+                  className="flex w-14 shrink-0 items-center justify-end text-right transition-colors hover:text-tn-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-tn-accent"
                   onClick={() => handleSort("max")}
                 >
                   Max{sortIndicator("max")}
@@ -322,7 +334,7 @@ export function WorldBiomeMapperPanel({
                 >
                   Band{sortIndicator("width")}
                 </button>
-                <div className="w-5 shrink-0" />
+                <div className={biomeRangeColumns.remove} />
               </div>
             )}
 
@@ -352,6 +364,9 @@ export function WorldBiomeMapperPanel({
                       isSelected={selectedBiomeIndex === origIdx}
                       projectBiomes={projectBiomes}
                       compact={!isAdvanced}
+                      mark={showMarks ? String(origIdx + 1) : undefined}
+                      isHighlighted={highlightedBiome === origIdx}
+                      onHighlight={(on) => setHighlightedBiome(on ? origIdx : null)}
                       onSelect={() => handleSelect(origIdx)}
                       onRename={(name) => renameBiomeRange(origIdx, name)}
                       onUpdateMin={(v) => updateBiomeRange(origIdx, { Min: v })}
@@ -410,7 +425,10 @@ export function WorldBiomeMapperPanel({
           </BiomeMapperSectionCard>
         )}
 
-        {isAdvanced && mapPanel && (
+        </div>
+        {isAdvanced && (
+        <div className={`flex min-w-0 flex-col gap-4 ${twoColumns ? "sticky top-4" : ""}`}>
+        {mapPanel && (
           <BiomeMapperSectionCard
             title="Selector map"
             description="2D preview of biome selector noise — click a region to select its range row."
@@ -419,7 +437,7 @@ export function WorldBiomeMapperPanel({
           </BiomeMapperSectionCard>
         )}
 
-        {isAdvanced && worldSettingsPanel && (
+        {worldSettingsPanel && (
           <BiomeMapperSectionCard
             title="World generation heights"
             description="Base, water, and bedrock Y levels for this world structure."
@@ -427,6 +445,9 @@ export function WorldBiomeMapperPanel({
             {worldSettingsPanel}
           </BiomeMapperSectionCard>
         )}
+        </div>
+        )}
+        </div>
 
         {isAdvanced ? (
           <p className="text-center text-[10px] leading-relaxed text-tn-text-muted">

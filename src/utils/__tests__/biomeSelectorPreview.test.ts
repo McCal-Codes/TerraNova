@@ -113,3 +113,14 @@ describe("formatSharePercent", () => {
     expect(formatSharePercent(1)).toBe("100%");
   });
 });
+
+describe("classifySelectorNoise", () => {
+  it("applies moved ranges to the same samples", async () => {
+    const { classifySelectorNoise } = await import("../biomeSelectorPreview");
+    const noise = { resolution: 2, values: Float32Array.from([-0.9, -0.1, 0.1, 5]), blocksPerPixel: 4 };
+    const at = (limit: number) =>
+      [...classifySelectorNoise(noise, [{ Biome: "A", Min: -1, Max: limit }, { Biome: "B", Min: limit, Max: 1 }]).biomeIndices];
+    expect(at(0)).toEqual([0, 0, 1, -1]);
+    expect(at(-0.5)).toEqual([0, 1, 1, -1]);
+  });
+});

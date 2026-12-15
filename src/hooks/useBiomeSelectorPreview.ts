@@ -2,9 +2,11 @@ import { useEffect, useMemo, useState } from "react";
 import type { Node, Edge } from "@xyflow/react";
 import type { BiomeRangeEntry } from "@/stores/slices/types";
 import {
-  buildBiomeSelectorMap,
   biomeSelectorMapToImageData,
+  classifySelectorNoise,
+  sampleSelectorNoise,
   type BiomeSelectorMapResult,
+  type SelectorNoise,
 } from "@/utils/biomeSelectorPreview";
 import { buildDensityEvalOptions } from "@/utils/buildDensityEvalOptions";
 import { frameworkPositionsOf } from "@/utils/density/gamePositions";
@@ -27,24 +29,14 @@ export function useBiomeSelectorPreview(options: {
   loading: boolean;
 } {
   const { nodes, edges, ranges, defaultBiome, resolution, enabled, debounceMs = 200, transitionDistance = 0 } = options;
-  const [map, setMap] = useState<BiomeSelectorMapResult | null>(null);
+  // Only the graph and the resolution need new samples. Ranges are applied to
+  // the samples at hand, so the map follows a dragged range as it moves.
+  const [noise, setNoise] = useState<SelectorNoise | null>(null);
   const [loading, setLoading] = useState(false);
-
-  const fingerprint = useMemo(
-    () =>
-      JSON.stringify({
-        n: nodes.length,
-        e: edges.length,
-        r: ranges,
-        d: defaultBiome,
-        res: resolution,
-      }),
-    [nodes, edges, ranges, defaultBiome, resolution],
-  );
 
   useEffect(() => {
     if (!enabled || nodes.length === 0) {
-      setMap(null);
+      setNoise(null);
       setLoading(false);
       return;
     }
@@ -65,9 +57,9 @@ export function useBiomeSelectorPreview(options: {
             frameworkPositions: frameworkPositionsOf(useEditorStore.getState().originalWrapper),
           });
           if (cancelled) return;
-          setMap(buildBiomeSelectorMap(nodes, edges, ranges, { resolution, defaultBiome, evalOptions }));
+          setNoise(sampleSelectorNoise(nodes, edges, { resolution, evalOptions }));
         } catch {
-          if (!cancelled) setMap(null);
+          if (!cancelled) setNoise(null);
         } finally {
           if (!cancelled) setLoading(false);
         }
@@ -78,7 +70,12 @@ export function useBiomeSelectorPreview(options: {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [fingerprint, enabled, nodes, edges, ranges, defaultBiome, resolution, debounceMs]);
+  }, [enabled, nodes, edges, resolution, debounceMs]);
+
+  const map = useMemo(
+    () => (noise ? classifySelectorNoise(noise, ranges, defaultBiome) : null),
+    [noise, ranges, defaultBiome],
+  );
 
   const imageData = useMemo(() => {
     if (!map) return null;

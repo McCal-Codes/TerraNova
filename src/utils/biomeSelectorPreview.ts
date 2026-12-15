@@ -60,16 +60,22 @@ function hslToRgb(hsl: string): [number, number, number] {
   ];
 }
 
-export function buildBiomeSelectorMap(
+/** The selector density sampled over the map, before any range is applied. */
+export interface SelectorNoise {
+  resolution: number;
+  values: Float32Array;
+  blocksPerPixel: number;
+}
+
+/** The slow half of a selector map: evaluates the graph once per pixel. */
+export function sampleSelectorNoise(
   nodes: Node[],
   edges: Edge[],
-  ranges: BiomeRangeEntry[],
-  options?: BuildBiomeSelectorMapOptions,
-): BiomeSelectorMapResult {
+  options?: Omit<BuildBiomeSelectorMapOptions, "defaultBiome">,
+): SelectorNoise {
   const resolution = options?.resolution ?? 64;
   const rangeMin = options?.rangeMin ?? -256;
   const rangeMax = options?.rangeMax ?? 256;
-  const defaultBiome = options?.defaultBiome ?? "";
 
   const grid = evaluateDensityGrid(
     nodes,
@@ -81,30 +87,43 @@ export function buildBiomeSelectorMap(
     options?.rootNodeId,
     options?.evalOptions,
   );
+  return { resolution, values: grid.values, blocksPerPixel: (rangeMax - rangeMin) / resolution };
+}
 
+/** The fast half: gives every sample its biome, so moving a range needs no new sampling. */
+export function classifySelectorNoise(
+  noise: SelectorNoise,
+  ranges: BiomeRangeEntry[],
+  defaultBiome = "",
+): BiomeSelectorMapResult {
+  const { resolution, values, blocksPerPixel } = noise;
   const biomeNames = [...ranges.map((r) => r.Biome)];
   if (defaultBiome && !biomeNames.includes(defaultBiome)) {
     biomeNames.push(defaultBiome);
   }
 
   const biomeIndices = new Int16Array(resolution * resolution);
-  const nameToIndex = new Map<string, number>();
-  ranges.forEach((r, i) => nameToIndex.set(r.Biome, i));
-
-  for (let i = 0; i < grid.values.length; i++) {
-    const noise = grid.values[i];
-    const idx = resolveBiomeIndexAt(noise, ranges);
-    biomeIndices[i] = idx ?? -1;
+  for (let i = 0; i < values.length; i++) {
+    biomeIndices[i] = resolveBiomeIndexAt(values[i], ranges) ?? -1;
   }
 
   return {
     width: resolution,
     height: resolution,
     biomeIndices,
-    noiseValues: grid.values,
+    noiseValues: values,
     biomeNames,
-    blocksPerPixel: (rangeMax - rangeMin) / resolution,
+    blocksPerPixel,
   };
+}
+
+export function buildBiomeSelectorMap(
+  nodes: Node[],
+  edges: Edge[],
+  ranges: BiomeRangeEntry[],
+  options?: BuildBiomeSelectorMapOptions,
+): BiomeSelectorMapResult {
+  return classifySelectorNoise(sampleSelectorNoise(nodes, edges, options), ranges, options?.defaultBiome);
 }
 
 export function biomeSelectorMapToImageData(

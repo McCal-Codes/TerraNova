@@ -15,6 +15,7 @@
  * NodeId rules, etc.) remain in translationMaps.ts.
  */
 
+import { extractFluidInfo } from "./hytaleToInternal";
 import {
   DENSITY_NAMED_TO_ARRAY,
   NODE_ID_PREFIX_RULES,
@@ -1727,8 +1728,8 @@ export function transformNode(asset: V2Asset, ctx: TransformContext = {}): Recor
     transformedFields = transformDensityBasedFields(transformedFields);
   }
 
-  // SimpleHorizontal: Materials[] → Material (V2 uses singular Material port, not array)
-  if (internalType === "SimpleHorizontal" &&
+  // SimpleHorizontal, Striped: Materials[] → Material (V2 uses singular Material port, not array)
+  if ((internalType === "SimpleHorizontal" || internalType === "Striped") &&
       "Materials" in transformedFields && Array.isArray(transformedFields.Materials)) {
     const materials = transformedFields.Materials as unknown[];
     if (materials.length > 0) {
@@ -1967,6 +1968,17 @@ export function internalToHytale(
 }
 
 /**
+ * Whether a material provider already decides by itself what solid and empty
+ * space are made of: a Solidity, or a Queue that has one. Putting it inside
+ * another Solidity would leave its own empty branch (water, caves) unreachable.
+ */
+function handlesSolidity(provider: Record<string, unknown>): boolean {
+  if (provider.Type === "Solidity") return true;
+  return provider.Type === "Queue" && Array.isArray(provider.Queue)
+    && (provider.Queue as Record<string, unknown>[]).some((entry) => entry && handlesSolidity(entry));
+}
+
+/**
  * Transform a full biome wrapper (non-typed) for Hytale export.
  * Processes all typed subtrees within the wrapper.
  */
@@ -2001,8 +2013,14 @@ export function internalToHytaleBiome(
       const fluidLevel = wrapper.FluidLevel as number | undefined;
       const fluidMaterial = wrapper.FluidMaterial as string | undefined;
       const originalEmpty = wrapper._originalEmptyBranch as Record<string, unknown> | undefined;
+      if (!originalEmpty && fluidLevel == null && handlesSolidity(transformed)) {
+        output[key] = transformed;
+        continue;
+      }
+      const originalFluid = originalEmpty ? extractFluidInfo(originalEmpty) : null;
+      const fluidChanged = originalFluid?.level !== fluidLevel || originalFluid?.material !== fluidMaterial;
       let emptyBranch: Record<string, unknown>;
-      if (fluidLevel != null && fluidMaterial) {
+      if (fluidLevel != null && fluidMaterial && (!originalEmpty || fluidChanged)) {
         emptyBranch = {
           $NodeId: generateNodeId("SimpleHorizontalMaterialProvider"),
           Type: "SimpleHorizontal",

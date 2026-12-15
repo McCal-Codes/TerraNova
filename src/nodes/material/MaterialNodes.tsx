@@ -15,7 +15,7 @@ const HANDLES_MAT_IN_OUT = [materialInput("Input", "Input"), materialOutput()];
 
 const HANDLES_MAT_MATERIAL_OUT = [materialInput("Material", "Material"), materialOutput()];
 
-const SOLIDITY_HANDLES = [densityInput("SolidityFunction", "Solidity"), materialOutput()];
+const SOLIDITY_HANDLES = [materialInput("Solid", "Solid"), materialInput("Empty", "Empty"), materialOutput()];
 const TERRAIN_DENSITY_HANDLES = [densityInput("TerrainDensity", "Terrain Density"), materialOutput()];
 
 

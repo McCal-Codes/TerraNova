@@ -244,7 +244,7 @@ const HANDLE_OVERRIDES: Record<string, HandleDef[]> = {
 
   "Material:Queue": [materialInput("Queue[0]", "Material 0"), materialInput("Queue[1]", "Material 1"), materialOutput()],
   "Material:FieldFunction": [densityInput("FieldFunction", "Field Fn"), materialInput("Materials[0]", "Material 0"), materialInput("Materials[1]", "Material 1"), materialOutput()],
-  "Material:Solidity": [densityInput("SolidityFunction", "Solidity"), materialOutput()],
+  "Material:Solidity": [materialInput("Solid", "Solid"), materialInput("Empty", "Empty"), materialOutput()],
   "Material:SimpleHorizontal": [materialInput("Materials[0]", "Material 0"), materialInput("Materials[1]", "Material 1"), materialOutput()],
   "Material:DownwardDepth": [materialInput("Input", "Input"), materialOutput()],
   "Material:UpwardDepth": [materialInput("Input", "Input"), materialOutput()],

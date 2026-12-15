@@ -119,6 +119,85 @@ it("a prop entry survives a preview output mark on one of its density nodes", ()
   expect(entry.PropDistribution).toEqual(distribution);
 });
 
+describe("material layers", () => {
+  const block = (Solid: string) => ({ Type: "Constant", Material: { Solid, Fluid: "", SolidBottomUp: false } });
+  const noise = { Type: "SimplexNoise2D", Seed: "A" };
+  const layer = (Thickness: number, Material: unknown) => ({ Type: "ConstantThickness", Thickness, Material });
+  const spaceAndDepth = (...Layers: unknown[]) => ({
+    Type: "SpaceAndDepth", LayerContext: "DEPTH_INTO_CEILING", MaxExpectedDepth: 5, Layers,
+  });
+  const band = (From: number, To: number, Material: unknown) => ({ From, To, Material });
+  const field = (...Delimiters: unknown[]) => ({ Type: "FieldFunction", FieldFunction: noise, Delimiters });
+  const solidity = (Solid: unknown, Empty: unknown = block("Empty")) => ({ Type: "Solidity", Solid, Empty });
+
+  /** Drops ids and Skip: false, which an export adds to every node. */
+  const plain = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(plain);
+    if (!value || typeof value !== "object") return value;
+    return Object.fromEntries(Object.entries(value)
+      .filter(([key, v]) => !key.startsWith("$") && key !== "__hytaleNodeId" && !(key === "Skip" && v === false))
+      .map(([key, v]) => [key, plain(v)]));
+  };
+
+  /** Opens a biome with this material, takes it through the graph, and saves it. */
+  function saved(material: unknown) {
+    const biome = normalizeImport({ $NodeId: "Biome-1", Name: "T", MaterialProvider: material });
+    const { nodes, edges } = jsonToGraph(biome.MaterialProvider as never, 0, 0, "m", "MaterialProvider");
+    return plain(internalToHytaleBiome({ ...biome, MaterialProvider: graphToJson(nodes, edges) }).MaterialProvider);
+  }
+
+  const deep = field(band(0, 0.5, block("Rock_Stone")), band(0.5, 1, block("Soil_Dirt")));
+
+  it.each([
+    ["a single layer", spaceAndDepth(layer(3, deep))],
+    ["two layers", spaceAndDepth(layer(1, block("Soil_Grass")), layer(2, deep))],
+    ["three layers of different kinds", spaceAndDepth(
+      layer(1, block("Soil_Grass")),
+      { Type: "RangeThickness", RangeMin: 1, RangeMax: 4, Seed: "B", Material: deep },
+      layer(9, spaceAndDepth(layer(2, block("Rock_Stone")))),
+    )],
+    ["a queue with an upper limit", { Type: "Queue", Queue: [field(band(0.2, 0.4, block("Soil_Dirt"))), block("Rock_Stone")] }],
+    ["a queue with several ranges", { Type: "Queue", Queue: [deep, block("Rock_Stone")] }],
+    ["a queue with entries in between", { Type: "Queue", Queue: [
+      field(band(0.2, 1000, block("Soil_Dirt"))), spaceAndDepth(layer(1, block("Soil_Mud"))), block("Rock_Stone"),
+    ] }],
+    ["a queue with no fallback", { Type: "Queue", Queue: [
+      field(band(0.2, 1000, block("Soil_Dirt"))), field(band(0.4, 1000, block("Soil_Mud"))),
+    ] }],
+    ["a block that carries water", { Type: "Constant", Material: { Solid: "Empty", Fluid: "Water_Source" } }],
+  ])("keeps %s", (_name, material) => {
+    expect(saved(solidity(material))).toEqual(solidity(material));
+  });
+
+  it("still reads a plain threshold chain as Conditional, and writes the same queue", () => {
+    const queue = { Type: "Queue", Queue: [field(band(0.2, 1000, block("Soil_Dirt"))), block("Rock_Stone")] };
+    const biome = normalizeImport({ $NodeId: "Biome-1", Name: "T", MaterialProvider: solidity(queue) });
+    expect((biome.MaterialProvider as { Type: string }).Type).toBe("Conditional");
+    expect(saved(solidity(queue))).toEqual(solidity(queue));
+  });
+
+  it("keeps where the water starts and ends", () => {
+    const water = { Type: "Queue", Queue: [{
+      Type: "SimpleHorizontal", TopY: 0, TopBaseHeight: "Water", BottomY: -30, BottomBaseHeight: "Bedrock",
+      Material: { Type: "Constant", Material: { Fluid: "Water_Source" } },
+    }, block("Empty")] };
+    expect(saved(solidity(block("Rock_Stone"), water))).toEqual(solidity(block("Rock_Stone"), water));
+  });
+
+  it("does not wrap a root that already has its own Solidity", () => {
+    const root = { Type: "Queue", Queue: [solidity(block("Rock_Stone"), block("Soil_Mud"))] };
+    expect(saved(root)).toEqual(root);
+    expect(HANDLE_REGISTRY["Material:Solidity"].filter((h) => h.type === "target").map((h) => h.id)).toEqual(["Solid", "Empty"]);
+  });
+
+  it.each(["Slider", "Scale", "Sqrt"])("writes the input of %s where the game reads it", (Type) => {
+    const asset = normalizeImport({ $NodeId: "x", Type, Inputs: [{ $NodeId: "y", ...noise }] });
+    const out = normalizeExport(asset);
+    expect((out.Inputs as { Type: string }[])[0].Type).toBe("SimplexNoise2D");
+    expect(out).not.toHaveProperty("Input");
+  });
+});
+
 describe("position filters", () => {
   // The $NodeId is what marks a file as the game's format, so it gets converted on open.
   const position = (delimiters: object[]) => ({

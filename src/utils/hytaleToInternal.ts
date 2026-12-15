@@ -529,62 +529,20 @@ function reverseMesh2DPositionFields(asset: Record<string, unknown>): Record<str
   return result;
 }
 
+/** Converts each layer. The layer list itself is the same in both formats. */
 function reverseSpaceAndDepthFields(
   asset: Record<string, unknown>,
   ctx: ImportContext,
   metadata: ImportMetadata,
 ): Record<string, unknown> {
-  const result = { ...asset };
-  if ("Layers" in result && Array.isArray(result.Layers)) {
-    const layers = result.Layers as Record<string, unknown>[];
-
-    if (layers.length > 2) {
-      // 3+ layers: preserve the original data as opaque passthrough.
-      // Store the raw Layers array, LayerContext, and MaxExpectedDepth
-      // so the export path can emit them verbatim.
-      result.__rawLayers = result.Layers;
-      result.__rawLayerContext = result.LayerContext;
-      result.__rawMaxExpectedDepth = result.MaxExpectedDepth;
-      delete result.Layers;
-      delete result.LayerContext;
-      delete result.MaxExpectedDepth;
-    } else if (layers.length >= 2) {
-      // 2-layer case: flatten to DepthThreshold/Empty/Solid as before
-      const emptyLayer = layers[0];
-      const solidLayer = layers[1];
-      result.DepthThreshold = (emptyLayer.Thickness as number) ?? 2;
-
-      // Reverse-transform the Material child nodes
-      const emptyMat = emptyLayer.Material;
-      if (emptyMat && typeof emptyMat === "object" && "Type" in (emptyMat as Record<string, unknown>)) {
-        result.Empty = transformNodeToInternal(emptyMat as Record<string, unknown>, { ...ctx, parentField: "Material" }, metadata);
-      } else {
-        result.Empty = unwrapMaterial(emptyMat) ?? emptyMat;
-      }
-
-      const solidMat = solidLayer.Material;
-      if (solidMat && typeof solidMat === "object" && "Type" in (solidMat as Record<string, unknown>)) {
-        result.Solid = transformNodeToInternal(solidMat as Record<string, unknown>, { ...ctx, parentField: "Material" }, metadata);
-      } else {
-        result.Solid = unwrapMaterial(solidMat) ?? solidMat;
-      }
-
-      // Preserve the actual MaxExpectedDepth instead of discarding it
-      if ("MaxExpectedDepth" in result) {
-        result.__originalMaxExpectedDepth = result.MaxExpectedDepth;
-      }
-
-      delete result.Layers;
-      delete result.LayerContext;
-      delete result.MaxExpectedDepth;
-    } else {
-      // 0-1 layers: still clean up Hytale-only fields
-      delete result.Layers;
-      delete result.LayerContext;
-      delete result.MaxExpectedDepth;
-    }
-  }
-  return result;
+  return {
+    ...asset,
+    Layers: (asset.Layers as unknown[]).map((layer) =>
+      layer && typeof layer === "object" && "Type" in layer
+        ? transformNodeToInternal(layer as Record<string, unknown>, { ...ctx, parentField: "Layers" }, metadata)
+        : layer,
+    ),
+  };
 }
 
 function reverseFieldFunctionPositionFields(asset: Record<string, unknown>): Record<string, unknown> {
@@ -695,7 +653,8 @@ function unwrapMaterial(value: unknown): unknown {
     "Solid" in (value as Record<string, unknown>) &&
     !("Type" in (value as Record<string, unknown>))
   ) {
-    return (value as Record<string, unknown>).Solid;
+    // A block that also carries a fluid is more than its name.
+    return (value as Record<string, unknown>).Fluid ? value : (value as Record<string, unknown>).Solid;
   }
   return value;
 }
@@ -869,6 +828,26 @@ function reverseFieldFunctionMaterialDelimiters(
 // Queue[FieldFunction] → Conditional chain reverse transform
 // ---------------------------------------------------------------------------
 
+/** The upper limit a Conditional is exported with, in place of "no limit". */
+const CONDITIONAL_UPPER_LIMIT = 1000;
+
+/**
+ * Whether a queue is one a Conditional chain can stand for: every entry but the
+ * last has a single range with no real upper limit, and the last is a fallback.
+ * Anything else (more ranges, an upper limit, other entries in between, or no
+ * fallback) has no place in a Conditional and has to stay a Queue.
+ */
+function isConditionalChain(queue: Record<string, unknown>[]): boolean {
+  if (queue.length < 2) return false;
+  const fallback = queue[queue.length - 1];
+  if (!fallback || fallback.Type === "FieldFunction" || fallback.Type === "Queue") return false;
+  return queue.slice(0, -1).every((entry) => {
+    if (entry?.Type !== "FieldFunction" || entry.ExportAs || !Array.isArray(entry.Delimiters)) return false;
+    const [range, ...others] = entry.Delimiters as Record<string, unknown>[];
+    return others.length === 0 && typeof range?.From === "number" && range.To === CONDITIONAL_UPPER_LIMIT;
+  });
+}
+
 /**
  * Reverse a Hytale Queue of FieldFunction entries (with Delimiters) back into
  * a nested Conditional chain for TerraNova's internal material model.
@@ -1001,7 +980,8 @@ function transformNodeToInternal(
   // Detect Abs(SimplexNoise) compound → collapse to SimplexRidgeNoise
   if (hytaleType === "Abs" && "Inputs" in asset && Array.isArray(asset.Inputs)) {
     const rawInputs = asset.Inputs as Record<string, unknown>[];
-    if (rawInputs.length === 1 && rawInputs[0]?.Type) {
+    // An exported Abs is imported by name elsewhere, so it has to stay itself.
+    if (rawInputs.length === 1 && rawInputs[0]?.Type && !asset.ExportAs) {
       const innerType = rawInputs[0].Type as string;
       if (innerType === "SimplexNoise2D" || innerType === "SimplexNoise3D") {
         const ridgeType = innerType === "SimplexNoise2D" ? "SimplexRidgeNoise2D" : "SimplexRidgeNoise3D";
@@ -1029,7 +1009,7 @@ function transformNodeToInternal(
     }
   }
 
-  // Detect SpaceAndDepth with Layers → reverse to flat DepthThreshold/Solid/Empty
+  // SpaceAndDepth keeps its layers, however many there are
   if (hytaleType === "SpaceAndDepth" && category === "material" &&
       "Layers" in asset && Array.isArray(asset.Layers)) {
     const fields: Record<string, unknown> = {};
@@ -1063,8 +1043,7 @@ function transformNodeToInternal(
   if (hytaleType === "Queue" && category === "material" &&
       "Queue" in asset && Array.isArray(asset.Queue)) {
     const queueArray = asset.Queue as Record<string, unknown>[];
-    if (queueArray.length >= 2 &&
-        queueArray[0]?.Type === "FieldFunction" && "Delimiters" in queueArray[0]) {
+    if (isConditionalChain(queueArray)) {
       return reverseQueueFieldFunctionChain(queueArray, ctx, metadata);
     }
   }
@@ -1542,7 +1521,7 @@ export function hytaleToInternal(
  *
  * Returns { level, material } if a non-boilerplate fluid is found, else null.
  */
-function extractFluidInfo(
+export function extractFluidInfo(
   emptyBranch: Record<string, unknown>,
 ): { level: number; material: string } | null {
   // Direct SimpleHorizontal
@@ -1633,11 +1612,10 @@ export function hytaleToInternalBiome(
           if (fluidInfo) {
             output.FluidLevel = fluidInfo.level;
             output.FluidMaterial = fluidInfo.material;
-          } else {
-            // Preserve original Empty branch for lossless round-trip
-            // (complex Empty branches that don't match known fluid patterns)
-            output._originalEmptyBranch = mp.Empty;
           }
+          // Always kept: the level and material alone leave out the base heights,
+          // the bottom, and any further bands or fluids.
+          output._originalEmptyBranch = mp.Empty;
         }
       } else {
         output[key] = transformNodeToInternal(mp, { parentField: "MaterialProvider" }, metadata);

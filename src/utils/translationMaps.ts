@@ -75,6 +75,9 @@ export const DENSITY_NAMED_TO_ARRAY: Record<string, string[]> = {
   OffsetConstant: ["Input"],
   Imported: ["Input"],
   Rotator: ["Input"],
+  Scale: ["Input"],
+  Sqrt: ["Input"],
+  Slider: ["Input"],
   // Legacy / alternate internal names
   Negate: ["Input"],
   CurveFunction: ["Input"],

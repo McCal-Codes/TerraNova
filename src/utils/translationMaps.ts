@@ -240,6 +240,8 @@ export const FIELD_TO_CATEGORY: Record<string, string> = {
   Surface: "pattern",
   Positions: "position",
   PositionProvider: "position",
+  Distributor: "position",
+  Cluster: "position",
   Scanner: "scanner",
   ChildScanner: "scanner",
   Prop: "prop",

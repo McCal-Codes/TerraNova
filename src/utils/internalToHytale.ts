@@ -713,18 +713,22 @@ function transformDensityBasedFields(
     // Add default Mesh2D Positions if not present
     result.Positions = { Type: "Mesh2D", Resolution: 8, Jitter: 0.4 };
   }
-  // Threshold → Delimiters array (Hytale uses Delimiters, not flat Threshold)
-  if ("Threshold" in result) {
-    const threshold = result.Threshold as number;
+  // The game filters by ranges. A lone Threshold, from a DensityBased node or an
+  // older graph, becomes one range with no practical upper limit.
+  const ranges = Array.isArray(result.Delimiters)
+    ? (result.Delimiters as Record<string, unknown>[])
+    : [];
+  if (ranges.length > 0) {
+    result.Delimiters = ranges.map((range) => ({
+      $NodeId: generateNodeId("DelimiterFieldFunctionPP"),
+      ...range,
+    }));
+  } else if ("Threshold" in result) {
     result.Delimiters = [
-      {
-        $NodeId: generateNodeId("DelimiterFieldFunctionPP"),
-        Min: threshold,
-        Max: 1000.0,
-      },
+      { $NodeId: generateNodeId("DelimiterFieldFunctionPP"), Min: result.Threshold, Max: 1000.0 },
     ];
-    delete result.Threshold;
   }
+  delete result.Threshold;
   return result;
 }
 
@@ -1525,10 +1529,10 @@ export function transformNode(asset: V2Asset, ctx: TransformContext = {}): Recor
   }
 
   // Framework-specific types pass through without $NodeId/Skip injection.
-  // Keep this to unprefixed framework entries so PropDistribution:Positions
-  // still exports as a normal prop-distribution node.
+  // "Positions" is also the name of a prop distribution, which has to be
+  // converted like any other node, so the category decides as well as the name.
   const FRAMEWORK_TYPES = new Set(["Positions", "DecimalConstants", "DensityConstants"]);
-  if (!asset.Type.includes(":") && FRAMEWORK_TYPES.has(hytaleType)) {
+  if (!asset.Type.includes(":") && category !== "propdistribution" && FRAMEWORK_TYPES.has(hytaleType)) {
     const output: Record<string, unknown> = { Type: hytaleType };
     for (const [key, value] of Object.entries(asset)) {
       if (key === "Type" || key === "_comment") continue;

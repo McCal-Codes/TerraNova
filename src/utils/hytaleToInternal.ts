@@ -594,19 +594,6 @@ function reverseFieldFunctionPositionFields(asset: Record<string, unknown>): Rec
     result.PositionProvider = result.Positions;
     delete result.Positions;
   }
-  // Delimiters → Threshold (take Min from first delimiter)
-  if ("Delimiters" in result && Array.isArray(result.Delimiters)) {
-    const delimiters = result.Delimiters as Record<string, unknown>[];
-    if (delimiters.length > 0) {
-      result.Threshold = delimiters[0].Min ?? 0;
-    }
-    delete result.Delimiters;
-  }
-  // Rename FieldFunction → DensityFunction
-  if ("FieldFunction" in result) {
-    result.DensityFunction = result.FieldFunction;
-    delete result.FieldFunction;
-  }
   return result;
 }
 
@@ -1281,10 +1268,9 @@ function transformNodeToInternal(
     processedFields = reverseMesh2DPositionFields(processedFields);
   }
 
-  // FieldFunction position → reverse to DensityBased with PositionProvider/Threshold
+  // FieldFunction position: keeps its type and every range, only the port is renamed
   if (hytaleType === "FieldFunction" && category === "position") {
     processedFields = reverseFieldFunctionPositionFields(processedFields);
-    output.Type = "DensityBased";
   }
 
   // Directionality: Random → Uniform
@@ -1476,6 +1462,8 @@ function inferCategoryFromParent(parentField: string): string {
     Surface: "pattern",
     PositionProvider: "position",
     Positions: "position",
+    Distributor: "position",
+    Cluster: "position",
     PropDistribution: "propdistribution",
     PropDistributions: "propdistribution",
     Scanner: "scanner",

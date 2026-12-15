@@ -436,6 +436,9 @@ export const FIELD_DESCRIPTIONS: Record<string, Record<string, string | FieldDes
     Threshold: "Minimum density value required to keep a position. Positions with density below this are discarded.",
     Delimiters: "Noise bands — each maps a Min/Max field range to props placed when the noise value falls in that band.",
   },
+  "Position:FieldFunction": {
+    Delimiters: "Keeps a position when its field value falls in any of these ranges. Min is included, Max is not.",
+  },
   Occurrence: {
     Seed: "Random seed for deterministic position filtering.",
   },

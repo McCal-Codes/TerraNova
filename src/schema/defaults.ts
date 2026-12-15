@@ -233,7 +233,7 @@ const LEGACY_POSITION: Record<string, DefaultFields> = {
   List: { Positions: [] },
   Mesh2D: { Resolution: 16, Jitter: 0.0 },
   Mesh3D: { Resolution: 16, Jitter: 0.0 },
-  FieldFunction: { Threshold: 0.5 },
+  FieldFunction: { Delimiters: [{ Min: 0.5, Max: 1000 }] },
   Occurrence: { Seed: "" },
   Offset: { Offset: { x: 0, y: 0, z: 0 } },
   Union: {},

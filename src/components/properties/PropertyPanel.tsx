@@ -29,6 +29,7 @@ import { PropPlacementGrid } from "./PropPlacementGrid";
 import { WeightedAssignmentsField } from "./WeightedAssignmentsField";
 import type { WeightedAssignmentEntry } from "@/utils/weightedAssignmentSummary";
 import { AssignmentDelimitersField } from "./AssignmentDelimitersField";
+import { PositionFilterRangesField, type PositionFilterRange } from "./PositionFilterRangesField";
 import { MaterialFieldFunctionBandsField } from "./MaterialFieldFunctionBandsField";
 import { ColumnPropFields } from "./ColumnPropFields";
 import { mergeColumnPropFields } from "@/utils/columnPropHelpers";
@@ -575,9 +576,11 @@ export function PropertyPanel() {
   const isColumnPropNode = selectedNode.type === "Prop:Column" || typeName === "Column";
   const isWeightedAssignmentNode =
     selectedNode.type === "Assignment:Weighted" || typeName === "Weighted";
+  // Its ranges look like assignment bands (Min and Max, no material) but hold nothing else.
+  const isPositionFilterNode = rfType === "Position:FieldFunction";
   const isAssignmentFieldFunctionNode =
     selectedNode.type === "Assignment:FieldFunction"
-    || (typeName === "FieldFunction" && delimiterUsesAssignmentBands(fields.Delimiters));
+    || (typeName === "FieldFunction" && !isPositionFilterNode && delimiterUsesAssignmentBands(fields.Delimiters));
   const isMaterialFieldFunctionNode =
     typeName === "FieldFunction"
     && !isAssignmentFieldFunctionNode
@@ -1179,6 +1182,19 @@ export function PropertyPanel() {
               <TintDelimitersField
                 delimiters={delimiters}
                 onChange={(next) => handleContinuousChange("Delimiters", next)}
+                onBlur={handleBlur}
+              />
+            </FieldWrapper>
+          );
+        }
+        if (Array.isArray(value) && key === "Delimiters" && isPositionFilterNode) {
+          return (
+            <FieldWrapper key={key} issue={issue} helpMode={helpMode} onHelpClick={handleHelpClick} extendedDesc={isExpanded ? extendedDesc : undefined} onReset={onResetField}>
+              <PositionFilterRangesField
+                ranges={value as PositionFilterRange[]}
+                description={description}
+                onEdit={(next) => handleContinuousChange(key, next)}
+                onCommit={(next) => handleDiscreteChange(key, next)}
                 onBlur={handleBlur}
               />
             </FieldWrapper>

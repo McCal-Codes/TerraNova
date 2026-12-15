@@ -987,7 +987,7 @@ export const NODE_TIPS: Record<string, NodeTip[]> = {
   FieldFunction: [
     {
       message:
-        "Filters positions from a child provider — keeps only positions where the density field exceeds the Threshold.",
+        "Filters positions from a child provider — keeps only positions where the density field falls in one of the ranges.",
       severity: "info",
     },
   ],

@@ -174,8 +174,9 @@ function prepareGraphData(nodes: Node[], edges: Edge[]) {
 /**
  * Convert React Flow graph state into a V2 JSON structure.
  * Returns the first root's asset tree (backwards-compatible convenience wrapper).
+ * With `rootId`, that node is the root whatever is marked as the output.
  */
-export function graphToJson(nodes: Node[], edges: Edge[]): V2Asset | null {
+export function graphToJson(nodes: Node[], edges: Edge[], rootId?: string): V2Asset | null {
   const sanitized = sanitizeGraphNodesAndEdges(nodes, edges);
   nodes = sanitized.nodes;
   edges = sanitized.edges;
@@ -184,8 +185,8 @@ export function graphToJson(nodes: Node[], edges: Edge[]): V2Asset | null {
   const expanded = expandGroups(nodes, edges);
   const { incomingEdges, nodeMap, rootCandidates } = prepareGraphData(expanded.nodes, expanded.edges);
 
-  // Check for user-designated output node first
-  const outputNode = expanded.nodes.find(
+  // A known root first, then a user-designated output node
+  const outputNode = (rootId !== undefined ? nodeMap.get(rootId) : undefined) ?? expanded.nodes.find(
     (n) => n && (n.data as Record<string, unknown> | undefined)?._outputNode === true,
   );
 

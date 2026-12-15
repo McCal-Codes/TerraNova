@@ -125,7 +125,9 @@ function subgraphJson(
   const ids = getReachableNodeIds(rootId, sectionNodes, sectionEdges);
   const nodes = sectionNodes.filter((n) => n && ids.has(n.id));
   const edges = sectionEdges.filter((e) => ids.has(e.source) && ids.has(e.target));
-  return graphToJson(nodes, edges);
+  // The output mark is set on a density node for the preview as soon as the tab
+  // is opened. Following it here would save that node in place of the whole entry.
+  return graphToJson(nodes, edges, rootId);
 }
 
 /** Rebuild one Props[] JSON entry from a prop section graph. */

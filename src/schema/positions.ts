@@ -55,7 +55,7 @@ export interface Mesh3DPosition extends PositionProviderFields {
 export interface FieldFunctionPosition extends PositionProviderFields {
   Type: "FieldFunction";
   FieldFunction?: unknown;
-  Threshold?: number;
+  Delimiters?: { Min: number; Max: number }[];
   PositionProvider?: PositionProviderFields;
 }
 

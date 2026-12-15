@@ -86,6 +86,19 @@ const registryNodes = (registryNodesJson as { nodes: Record<string, BundleNode> 
 
 const nodes: Record<string, BundleNode> = { ...registryNodes, ...curatedNodes };
 
+// The generated entry lists Min and Max beside Delimiters, but they belong to
+// each range inside it. Left in, a new node would carry two fields the game has
+// no use for.
+const positionFilter = nodes["PositionProvider:FieldFunction"];
+if (positionFilter) {
+  nodes["PositionProvider:FieldFunction"] = {
+    ...positionFilter,
+    fields: Object.fromEntries(
+      Object.entries(positionFilter.fields).filter(([name]) => name !== "Min" && name !== "Max"),
+    ),
+  };
+}
+
 function nodeMatchesExpectedCategory(node: BundleNode, typeKey: string): boolean {
   const expected = expectedBundleCategory(typeKey);
   if (!expected) return true;

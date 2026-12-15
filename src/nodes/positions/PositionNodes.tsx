@@ -3,6 +3,7 @@ import { BaseNode, type TypedNodeProps } from "@/nodes/shared/BaseNode";
 import { AssetCategory } from "@/schema/types";
 import { positionInput, positionOutput, densityInput, vectorInput } from "@/nodes/shared/handles";
 import { SchemaFields } from "@/nodes/shared/SchemaFields";
+import { formatRange } from "@/nodes/shared/formatters";
 import { useCompoundHandles } from "@/hooks/useCompoundHandles";
 
 // ── Hoisted handle arrays ───────────────────────────────────────────────
@@ -24,6 +25,23 @@ const CONDITIONAL_POSITION_HANDLES = [
 ];
 const DENSITY_BASED_POSITION_HANDLES = [densityInput("DensityFunction", "Density"), positionOutput()];
 const EXPORTED_POSITION_HANDLES = [positionInput("Input", "Input"), positionOutput()];
+
+/** The ranges a position filter keeps, one per line. */
+function PositionFilterRanges({ ranges }: { ranges: unknown }) {
+  const list = Array.isArray(ranges) ? ranges : [];
+  return (
+    <div className="flex items-start justify-between gap-2 min-w-0">
+      <span className="text-tn-text-muted shrink-0">Keeps</span>
+      <span className="min-w-0 text-right tabular-nums">
+        {list.length === 0
+          ? "nothing"
+          : list.map((range, index) => (
+              <span key={index} className="block truncate">{formatRange(range)}</span>
+            ))}
+      </span>
+    </div>
+  );
+}
 
 export const ListPositionNode = memo(function ListPositionNode(props: TypedNodeProps) {
   const data = props.data;
@@ -60,7 +78,7 @@ export const FieldFunctionPositionNode = memo(function FieldFunctionPositionNode
       category={AssetCategory.PositionProvider}
       handles={FIELD_FUNCTION_POSITION_HANDLES}
     >
-      <SchemaFields typeKey={data.type} fields={data.fields} />
+      <PositionFilterRanges ranges={data.fields.Delimiters} />
     </BaseNode>
   );
 });

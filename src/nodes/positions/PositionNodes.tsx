@@ -67,7 +67,7 @@ export const Mesh2DPositionNode = memo(function Mesh2DPositionNode(props: TypedN
 export const Mesh3DPositionNode = memo(function Mesh3DPositionNode(props: TypedNodeProps) {
   const data = props.data;
   return (
-    <BaseNode {...props} category={AssetCategory.PositionProvider} handles={POSITION_OUTPUT_HANDLES}>
+    <BaseNode {...props} category={AssetCategory.PositionProvider} handles={getHandles("Position:Mesh3D")}>
       <SchemaFields typeKey={data.type} fields={data.fields} />
     </BaseNode>
   );

@@ -33,6 +33,10 @@ const handleSelector: NodeHandler = (ctx, _fields, inputs, x, y, z) => {
     : inputAt(ctx, inputs, 1, x, y, z);
 };
 
+/** `Equal`: the two may differ by up to `Epsilon`. */
+const handleEqual: NodeHandler = (ctx, fields, inputs, x, y, z) =>
+  Math.abs(inputAt(ctx, inputs, 0, x, y, z) - inputAt(ctx, inputs, 1, x, y, z)) <= Number(fields.Epsilon ?? 0) ? 1 : 0;
+
 /** `Comparator`: Double.compare(a, b), so -1, 0 or 1. */
 const handleComparator: NodeHandler = (ctx, _fields, inputs, x, y, z) => {
   const a = inputAt(ctx, inputs, 0, x, y, z);
@@ -78,6 +82,7 @@ export function buildLogicHandlers(): Map<string, NodeHandler> {
   return new Map<string, NodeHandler>([
     ["Selector", handleSelector],
     ["Comparator", handleComparator],
+    ["Equal", handleEqual],
     ["LessOrEqual", comparison((a, b) => a <= b)],
     ["LessThan", comparison((a, b) => a < b)],
     ["GreaterOrEqual", comparison((a, b) => a >= b)],

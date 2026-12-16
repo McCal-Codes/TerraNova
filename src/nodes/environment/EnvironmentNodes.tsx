@@ -264,7 +264,7 @@ export const DensityDelimitedTintNode = memo(function DensityDelimitedTintNode(p
 export const RandomDirectionalityNode = memo(function RandomDirectionalityNode(props: TypedNodeProps) {
   const data = props.data;
   return (
-    <BaseNode {...props} category={AssetCategory.Directionality} handles={HANDLES_DIR_OUT}>
+    <BaseNode {...props} category={AssetCategory.Directionality} handles={getHandles("Directionality:Random")}>
       <SchemaFields typeKey={data.type} fields={data.fields} />
     </BaseNode>
   );

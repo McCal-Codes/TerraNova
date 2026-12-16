@@ -91,6 +91,7 @@ const LEGACY_DENSITY: Record<string, DefaultFields> = {
   SmoothMin: {},
   SmoothMax: {},
   Pow: { Exponent: 1.0 },
+  Trig: { Function: "Sin", InputScale: 1.0 },
   Floor: {},
   Ceiling: {},
   Anchor: { Reversed: false },

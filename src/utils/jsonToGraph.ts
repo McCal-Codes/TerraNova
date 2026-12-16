@@ -271,6 +271,7 @@ const NODE_ID_CATEGORIES: Record<string, AssetCategory> = {
   scanner: AssetCategory.Scanner,
   vector: AssetCategory.VectorProvider,
   assignment: AssetCategory.Assignment,
+  graphpass: AssetCategory.GraphPass,
 };
 
 function categoryFromNodeId(asset: V2Asset): AssetCategory | undefined {
@@ -306,6 +307,23 @@ function typeForCategory(assetType: string, category: AssetCategory | undefined)
   const prefix = SCHEMA_CATEGORY_PREFIX[category];
   const typeKey = `${prefix}:${assetType}`;
   return prefix && typeKey in HANDLE_REGISTRY ? typeKey : null;
+}
+
+const isTypedAsset = (value: unknown): value is V2Asset => typeof value === "object" && value !== null && "Type" in value;
+
+/**
+ * The type of an asset whose place does not settle it. Several kinds share a name
+ * ("Constant"), and older files carry no id that tells them apart, but only the
+ * right kind has a port for each asset inside it.
+ */
+function typeWithPortsFor(asset: V2Asset, nodeType: string): string {
+  const rawType = asset.Type ?? "";
+  const held = Object.entries(asset)
+    .filter(([key, value]) => key !== "Inputs" && !key.startsWith("$") && (Array.isArray(value) ? isTypedAsset(value[0]) : isTypedAsset(value)))
+    .map(([key, value]) => (Array.isArray(value) ? `${key}[0]` : key));
+  const fits = (type: string) => held.every((handle) => findHandleDef(type, migrateHandle(type, rawType, handle)));
+  if (held.length === 0 || fits(nodeType)) return nodeType;
+  return Object.values(SCHEMA_CATEGORY_PREFIX).map((prefix) => `${prefix}:${rawType}`).find((type) => type in HANDLE_REGISTRY && fits(type)) ?? nodeType;
 }
 
 /**
@@ -345,11 +363,14 @@ export function jsonToGraph(json: V2Asset, startX = 0, startY = 0, idPrefix = "g
       typeof asset.Value === "object" &&
       !Array.isArray(asset.Value) &&
       "x" in (asset.Value as Record<string, unknown>);
-    const nodeType = isVectorValue
+    const namedType = isVectorValue
       ? "Vector:Constant"
       : typeForCategory(rawType, category ?? categoryFromNodeId(asset) ?? likelyCategory(asset, parentFieldName)) ?? resolveImportNodeType(rawType, parentFieldName, importCategory);
+    const nodeType = category ? namedType : typeWithPortsFor(asset, namedType);
 
-    for (const [key, value] of Object.entries(asset)) {
+    for (const [key, stored] of Object.entries(asset)) {
+      // A single input saved without its list
+      const value = key === "Inputs" && isTypedAsset(stored) ? [stored] : stored;
       if (key === "Type" || key === "__hytaleNodeId") continue;
 
       // Restore disconnected subtrees as independent roots (no edge to parent)

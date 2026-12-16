@@ -26,7 +26,7 @@ import {
   GradientWarpNode, FastGradientWarpNode, VectorWarpNode,
   TerrainNode, CellWallDistanceNode, DistanceToBiomeEdgeNode, PipelineNode,
   EllipsoidNode, CuboidNode, CylinderNode, PlaneNode, ShellNode,
-  CubeSDFNode, AxisNode, Cache2DNode,
+  CubeSDFNode, AxisNode, Cache2DNode, LogicNode, TrigNode,
 } from "./density";
 
 // ── Curve nodes ────────────────────────────────────────────────────────
@@ -153,6 +153,16 @@ export const nodeTypes: Record<string, ComponentType<any>> = {
   Sum: SumNode,
   Multiplier: MultiplierNode,
   Inverter: InverterNode,
+  Trig: TrigNode,
+  LessOrEqual: LogicNode,
+  LessThan: LogicNode,
+  GreaterOrEqual: LogicNode,
+  GreaterThan: LogicNode,
+  Equal: LogicNode,
+  Comparator: LogicNode,
+  Selector: LogicNode,
+  Nor: LogicNode,
+  Xor: LogicNode,
   Abs: AbsNode,
   Sqrt: SqrtNode,
   Constant: ConstantNode,

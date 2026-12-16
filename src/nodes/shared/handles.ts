@@ -37,6 +37,17 @@ export function categoryOutput(id: string, label: string, category: AssetCategor
   return { id, label, type: "source", category };
 }
 
+/**
+ * A density that takes one input reads only the first, yet some of the game's own
+ * files list more. The rest get a port of their own so they stay visible.
+ */
+export function unusedInput(handles: HandleDef[], handleId: string): HandleDef | undefined {
+  const index = Number(/^Inputs\[(\d+)\]$/.exec(handleId)?.[1] ?? 0);
+  return index > 0 && handles.some((handle) => handle.id === "Input" && handle.category === AssetCategory.Density)
+    ? densityInput(handleId, `Unused ${index + 1}`)
+    : undefined;
+}
+
 // Category-specific convenience functions
 
 export function densityInput(id: string, label: string): HandleDef {

@@ -227,8 +227,9 @@ export const DistanceNode = memo(function DistanceNode(props: TypedNodeProps) {
 
 export const GradientNode = memo(function GradientNode(props: TypedNodeProps) {
   const data = props.data;
+  const handles = useCompoundHandles(props.id, "Gradient");
   return (
-    <BaseNode {...props} category={AssetCategory.Density} handles={INPUT_OUTPUT_HANDLES}>
+    <BaseNode {...props} category={AssetCategory.Density} handles={handles}>
       <SchemaFields typeKey="Gradient" fields={data.fields} />
     </BaseNode>
   );

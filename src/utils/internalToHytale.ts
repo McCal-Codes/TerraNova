@@ -435,7 +435,7 @@ function transformColumnLinearFields(asset: Record<string, unknown>): Record<str
     delete result.StepSize;
   }
   // Add defaults for Hytale-specific fields
-  if (!("ResultCap" in result)) result.ResultCap = 0;
+  if (!("ResultCap" in result)) result.ResultCap = 1; // the game stops at this many, so 0 finds nothing
   if (!("TopDownOrder" in result)) result.TopDownOrder = false;
   if (!("RelativeToPosition" in result)) result.RelativeToPosition = false;
   if (!("BaseHeightName" in result)) result.BaseHeightName = "";
@@ -545,6 +545,7 @@ function transformClusterPropFields(
   const result = { ...asset };
   if ("Props" in result && Array.isArray(result.Props)) {
     const props = result.Props as V2Asset[];
+    const weights = Array.isArray(result.Weights) ? result.Weights : [];
     const weightedProps: Record<string, unknown>[] = [];
     for (let i = 0; i < props.length; i++) {
       const childProp = props[i];
@@ -552,12 +553,16 @@ function transformClusterPropFields(
         ? transformNode(childProp, { ...ctx, parentField: "Prop", category: "prop" })
         : childProp;
       weightedProps.push({
-        Weight: 1.0,
+        Weight: weights[i] ?? 1,
         ColumnProp: transformed,
       });
     }
     result.WeightedProps = weightedProps;
     delete result.Props;
+    delete result.Weights;
+  }
+  for (const [key, value] of Object.entries(result)) {
+    if (value && typeof value === "object" && "Type" in value) result[key] = transformField("Cluster", key, value as V2Asset, ctx);
   }
   // Add required defaults
   if (!("Range" in result)) result.Range = 3;

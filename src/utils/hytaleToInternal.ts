@@ -436,10 +436,6 @@ function reverseColumnLinearFields(asset: Record<string, unknown>): Record<strin
     delete result.MinY;
     delete result.MaxY;
   }
-  delete result.ResultCap;
-  delete result.TopDownOrder;
-  delete result.RelativeToPosition;
-  delete result.BaseHeightName;
   return result;
 }
 
@@ -566,6 +562,9 @@ function reverseDensitySelectorFields(asset: Record<string, unknown>): Record<st
   return result;
 }
 
+/** The inputs of a Cluster prop besides its props. */
+const CLUSTER_INPUTS = ["DistanceCurve", "Pattern", "Scanner"];
+
 function reverseClusterPropFields(
   asset: Record<string, unknown>,
   ctx: ImportContext,
@@ -575,6 +574,8 @@ function reverseClusterPropFields(
   if ("WeightedProps" in result && result.WeightedProps != null) {
     const wp = result.WeightedProps;
     const props: unknown[] = [];
+    const weights = Object.values(wp as Record<string, { Weight?: number } | null>).map((entry) => entry?.Weight ?? 1);
+    if (weights.some((weight) => weight !== 1)) result.Weights = weights;
 
     if (Array.isArray(wp)) {
       // Array format (correct Hytale format)
@@ -601,23 +602,15 @@ function reverseClusterPropFields(
     result.Props = props;
     delete result.WeightedProps;
   }
+  for (const key of CLUSTER_INPUTS) {
+    const child = result[key];
+    if (child && typeof child === "object" && "Type" in child) {
+      result[key] = transformNodeToInternal(child as Record<string, unknown>, { ...ctx, parentField: key }, metadata);
+    }
+  }
   // Preserve Range, Seed, and DistanceCurve for round-trip fidelity.
   // These were previously deleted, causing data loss on re-export.
   return result;
-}
-
-function reverseDirectionalityFields(
-  asset: Record<string, unknown>,
-  hytaleType: string,
-): Record<string, unknown> {
-  if (hytaleType === "Random") {
-    const result = { ...asset };
-    // Random → Uniform, strip Seed and Pattern (not part of internal format)
-    delete result.Seed;
-    delete result.Pattern;
-    return result;
-  }
-  return asset;
 }
 
 // ---------------------------------------------------------------------------
@@ -735,6 +728,7 @@ export function inferCategoryFromNodeId(nodeId: string): string | undefined {
   if (nodeId.includes(".Scanner")) return "scanner";
   if (nodeId.includes(".Assignments")) return "assignment";
   if (nodeId.includes(".PropDistribution")) return "propdistribution";
+  if (nodeId.includes(".GraphPass")) return "graphpass";
   if (nodeId.includes("Positions")) return "position";
   if (nodeId.includes("VectorProvider") || nodeId.includes("Point3D")) return "vector";
   if (nodeId.includes("PointGenerator")) return "pointgenerator";
@@ -1285,14 +1279,6 @@ function convertNodeToInternal(
   // Mesh2D position → reverse PointGenerator nesting
   if (hytaleType === "Mesh2D" && category === "position") {
     processedFields = reverseMesh2DPositionFields(processedFields);
-  }
-
-  // Directionality: Random → Uniform
-  if (category === "directionality") {
-    processedFields = reverseDirectionalityFields(processedFields, hytaleType);
-    if (hytaleType === "Random") {
-      output.Type = "Uniform";
-    }
   }
 
   // Environment: Constant → Default only for the literal "default" sentinel.

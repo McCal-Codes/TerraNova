@@ -137,6 +137,8 @@ export {
   ExportedDensityNode,
 } from "./SpecialNodes";
 
+export { LogicNode, TrigNode } from "./LogicNodes";
+
 // Shape SDF nodes
 export {
   EllipsoidNode,

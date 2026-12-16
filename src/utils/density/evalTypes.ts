@@ -74,7 +74,7 @@ export const DENSITY_TYPES = new Set([
   // And / Or / Not evaluate too, but share their names with material and
   // cave selector conditions, so they are not listed as density types here.
   "Selector", "Comparator", "LessOrEqual", "LessThan", "GreaterOrEqual", "GreaterThan",
-  "Nor", "Xor",
+  "Nor", "Xor", "Equal", "Trig",
 ]);
 
 export function getNodeType(node: Node): string {

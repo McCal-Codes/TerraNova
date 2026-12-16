@@ -32,6 +32,8 @@ export const COMPOUND_PORTS: Record<string, CompoundPortConfig> = {
   SmoothMax:        { arrayBase: "Inputs", label: "Input", category: AssetCategory.Density, minSlots: 2 },
   TerrainBoolean:   { arrayBase: "Inputs", label: "Input", category: AssetCategory.Density, minSlots: 2 },
   WeightedSum:      { arrayBase: "Inputs", label: "Input", category: AssetCategory.Density, minSlots: 2 },
+  Nor:              { arrayBase: "Inputs", label: "Input", category: AssetCategory.Density, minSlots: 2 },
+  Xor:              { arrayBase: "Inputs", label: "Input", category: AssetCategory.Density, minSlots: 2 },
   Switch:           { arrayBase: "Inputs", label: "Case",  category: AssetCategory.Density, minSlots: 2 },
   MultiMix:         { arrayBase: "Densities", label: "Density", category: AssetCategory.Density, minSlots: 2 },
   Pipeline:         { arrayBase: "Pipeline", label: "Stage", category: AssetCategory.Density, minSlots: 1 },

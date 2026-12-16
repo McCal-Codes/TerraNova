@@ -906,7 +906,7 @@ describe("directionality transforms", () => {
     expect(dir.Skip).toBeUndefined();
   });
 
-  it("maps Random → Uniform on import, stripping Seed/Pattern", () => {
+  it("keeps the Seed and Pattern of a Random directionality on import", () => {
     const { asset } = hytaleToInternal({
       $NodeId: "Prefab.Prop-123",
       Type: "Prefab",
@@ -924,12 +924,12 @@ describe("directionality transforms", () => {
       },
     });
     const dir = asset.Directionality as Record<string, unknown>;
-    expect(dir.Type).toBe("Uniform");
-    expect(dir.Seed).toBeUndefined();
-    expect(dir.Pattern).toBeUndefined();
+    expect(dir.Type).toBe("Random");
+    expect(dir.Seed).toBe("A");
+    expect((dir.Pattern as Record<string, unknown>).Type).toBe("Floor");
   });
 
-  it("round-trips Uniform directionality through export → import", () => {
+  it("exports an older Uniform directionality as the Random the game reads", () => {
     const original = {
       Type: "Prefab",
       Path: "props/crystal/void_spire",
@@ -941,7 +941,7 @@ describe("directionality transforms", () => {
 
     const { asset: imported } = hytaleToInternal(exported);
     const importedDir = imported.Directionality as Record<string, unknown>;
-    expect(importedDir.Type).toBe("Uniform");
+    expect(importedDir.Type).toBe("Random");
   });
 });
 

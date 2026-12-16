@@ -103,6 +103,8 @@ function hasHytaleFieldNames(content: Record<string, unknown>): boolean {
       for (const [field, types] of Object.entries(HYTALE_ONLY_FIELDS)) {
         if (field in rec && types.includes(type)) return true;
       }
+      // The editor keeps the name of a return type here; the game keeps the whole asset
+      if (type === "PositionsCellNoise" && typeof rec.ReturnType === "object" && rec.ReturnType !== null) return true;
     }
 
     // Recurse into child objects

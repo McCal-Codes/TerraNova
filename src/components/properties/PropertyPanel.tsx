@@ -607,7 +607,10 @@ export function PropertyPanel() {
     isColumnPropNode,
     isPrefabNode,
   };
-  const skipPropertyField = (key: string) => shouldSkipPropertyField(key, fieldVisibility);
+  // A connected node takes the place of the value typed here, so there is nothing to edit.
+  const isFieldConnected = (key: string) =>
+    edges.some((e) => e.target === selectedNodeId && e.targetHandle === key);
+  const skipPropertyField = (key: string) => shouldSkipPropertyField(key, fieldVisibility) || isFieldConnected(key);
   const orderedFieldKeys = getOrderedFieldKeys(typeKey, fields, skipPropertyField);
   const visibleFieldKeys = orderedFieldKeys.filter((key) =>
     matchesFieldFilter(key, getFieldDisplayName(typeKey, key), fieldFilter),

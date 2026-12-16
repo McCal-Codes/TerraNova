@@ -565,18 +565,6 @@ function transformClusterPropFields(
   return result;
 }
 
-function transformPositionOffsetFields(asset: Record<string, unknown>): Record<string, unknown> {
-  const result = { ...asset };
-  const offset = result.Offset as { x: number; y: number; z: number } | undefined;
-  if (offset && typeof offset === "object" && "x" in offset) {
-    result.OffsetX = offset.x;
-    result.OffsetY = offset.y;
-    result.OffsetZ = offset.z;
-    delete result.Offset;
-  }
-  return result;
-}
-
 function transformSpaceAndDepthFields(
   asset: Record<string, unknown>,
   ctx: TransformContext,
@@ -1773,11 +1761,6 @@ function convertNode(asset: V2Asset, ctx: TransformContext): Record<string, unkn
     transformedFields = transformBoxPropFields(transformedFields);
   }
 
-  // Position Offset
-  if (internalType === "Offset" && category === "position") {
-    transformedFields = transformPositionOffsetFields(transformedFields);
-  }
-
   // Mesh2D position → PointGenerator nesting
   if (internalType === "Mesh2D" && category === "position") {
     transformedFields = transformMesh2DPositionFields(transformedFields);
@@ -1956,7 +1939,7 @@ function convertNode(asset: V2Asset, ctx: TransformContext): Record<string, unkn
     }
 
     // Plain {x,y,z} vector fields → Point3D format
-    if ((key === "NewYAxis" || key === "Vector" || key === "Axis") && value && typeof value === "object" && !Array.isArray(value) &&
+    if ((key === "NewYAxis" || key === "Vector" || key === "Axis" || key === "Offset") && value && typeof value === "object" && !Array.isArray(value) &&
         "x" in (value as Record<string, unknown>) && !("Type" in (value as Record<string, unknown>))) {
       const vec = value as { x: number; y: number; z: number };
       output[key] = {

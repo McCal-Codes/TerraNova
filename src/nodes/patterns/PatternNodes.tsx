@@ -4,6 +4,7 @@ import { getHandles } from "@/nodes/handleRegistry";
 import { AssetCategory } from "@/schema/types";
 import { patternInput, patternOutput, densityInput } from "@/nodes/shared/handles";
 import { SchemaFields } from "@/nodes/shared/SchemaFields";
+import { OffsetFields } from "@/nodes/shared/OffsetFields";
 import { useCompoundHandles } from "@/hooks/useCompoundHandles";
 
 // ── Hoisted handle arrays ───────────────────────────────────────────────
@@ -104,14 +105,13 @@ export const CuboidPatternNode = memo(function CuboidPatternNode(props: TypedNod
 });
 
 export const OffsetPatternNode = memo(function OffsetPatternNode(props: TypedNodeProps) {
-  const data = props.data;
   return (
     <BaseNode
       {...props}
       category={AssetCategory.Pattern}
       handles={getHandles("Pattern:Offset")}
     >
-      <SchemaFields typeKey={data.type} fields={data.fields} />
+      <OffsetFields fields={props.data.fields} />
     </BaseNode>
   );
 });

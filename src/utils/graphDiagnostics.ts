@@ -713,6 +713,8 @@ export function analyzeGraph(
     const issues = validateFields(fields, constraints);
     for (const issue of issues) {
       const constraint = constraints[issue.field];
+      // The connected node is the field's value
+      if (incomingByTarget.get(node.id)?.has(issue.field)) continue;
       if (
         compound
         && (issue.field === "Curves" || issue.field === compound.arrayBase)

@@ -3,6 +3,8 @@ import { BaseNode, type TypedNodeProps } from "@/nodes/shared/BaseNode";
 import { AssetCategory } from "@/schema/types";
 import { positionInput, positionOutput, densityInput, vectorInput } from "@/nodes/shared/handles";
 import { SchemaFields } from "@/nodes/shared/SchemaFields";
+import { OffsetFields } from "@/nodes/shared/OffsetFields";
+import { getHandles } from "@/nodes/handleRegistry";
 import { formatRange } from "@/nodes/shared/formatters";
 import { useCompoundHandles } from "@/hooks/useCompoundHandles";
 
@@ -98,14 +100,13 @@ export const OccurrencePositionNode = memo(function OccurrencePositionNode(props
 });
 
 export const OffsetPositionNode = memo(function OffsetPositionNode(props: TypedNodeProps) {
-  const data = props.data;
   return (
     <BaseNode
       {...props}
       category={AssetCategory.PositionProvider}
-      handles={POSITION_PASSTHROUGH_HANDLES}
+      handles={getHandles("Position:Offset")}
     >
-      <SchemaFields typeKey={data.type} fields={data.fields} />
+      <OffsetFields fields={props.data.fields} />
     </BaseNode>
   );
 });

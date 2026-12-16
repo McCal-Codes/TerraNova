@@ -99,6 +99,18 @@ if (positionFilter) {
   };
 }
 
+// The game reads these older fields only when there is no Offset, and the editor always writes one.
+const positionOffset = nodes["PositionProvider:Offset"];
+if (positionOffset) {
+  nodes["PositionProvider:Offset"] = { ...positionOffset, fields: { Offset: positionOffset.fields.Offset } };
+}
+
+// The editor holds the game's `Vector` as `Value`, like its other constants.
+const constantVector = nodes["VectorProvider:Constant"];
+if (constantVector?.fields.Vector) {
+  nodes["VectorProvider:Constant"] = { ...constantVector, fields: { Value: constantVector.fields.Vector } };
+}
+
 /** "Type.Field" of every port the game reads a vector provider from. */
 const vectorProviderPorts = new Set(
   Object.values(registryNodes).flatMap((node) =>

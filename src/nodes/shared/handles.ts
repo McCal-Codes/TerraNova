@@ -7,6 +7,13 @@ export interface HandleDef {
   category: AssetCategory;
   /** The game has its own default for this input, so leaving it open is not a problem. */
   optional?: boolean;
+  /** The only node types that fit, when the category alone lets too many in. */
+  onlyTypes?: readonly string[];
+}
+
+/** Whether a node of `sourceType` fits this input, beyond its category matching. */
+export function acceptsNodeType(handle: HandleDef, sourceType: string): boolean {
+  return !handle.onlyTypes || handle.onlyTypes.includes(sourceType);
 }
 
 export function optionalInput(handle: HandleDef): HandleDef {
@@ -87,6 +94,13 @@ export function assignmentOutput(id = "output", label = "Output"): HandleDef {
 
 export function vectorInput(id: string, label: string): HandleDef {
   return { id, label, type: "target", category: AssetCategory.VectorProvider };
+}
+/**
+ * Takes the place of a plain X/Y/Z point that can also be typed on the node. The
+ * game reads nothing but a point there, so only a constant vector fits.
+ */
+export function pointInput(id: string, label: string): HandleDef {
+  return { ...optionalInput(vectorInput(id, label)), onlyTypes: ["Vector:Constant"] };
 }
 export function vectorOutput(id = "output", label = "Output"): HandleDef {
   return { id, label, type: "source", category: AssetCategory.VectorProvider };

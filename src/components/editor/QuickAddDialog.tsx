@@ -5,7 +5,7 @@ import { SNIPPET_CATALOG, placeSnippet, type SnippetDefinition } from "@/schema/
 import { WORLDGEN_REFERENCE_BLOCKS } from "@/schema/worldgenReferenceBlocks";
 import { AssetCategory, CATEGORY_COLORS } from "@/schema/types";
 import { findHandleDef, getHandles } from "@/nodes/handleRegistry";
-import type { HandleDef } from "@/nodes/shared/handles";
+import { acceptsNodeType, type HandleDef } from "@/nodes/shared/handles";
 import { BlockIcon } from "@/components/properties/BlockIcon";
 import { useEditorStore } from "@/stores/editorStore";
 import { useToastStore } from "@/stores/toastStore";
@@ -93,6 +93,7 @@ export function findCompatibleHandleForPendingConnection(
 
   return handles.find((handle) => {
     if (handle.type !== (needsTarget ? "target" : "source")) return false;
+    if (!(needsTarget ? acceptsNodeType(handle, pendingConnection.nodeType) : acceptsNodeType(pendingHandle, typeKey))) return false;
     return needsTarget
       ? canConnectHandleCategories(pendingHandle.category, handle.category)
       : canConnectHandleCategories(handle.category, pendingHandle.category);

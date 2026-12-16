@@ -176,7 +176,7 @@ export function evaluatePositions(
       }
 
       case "Offset": {
-        const offset = (fields.Offset as { x?: number; y?: number; z?: number }) ?? {};
+        const offset = (getInputFields(inputs, "Offset")?.Value ?? fields.Offset ?? {}) as { x?: number; y?: number; z?: number };
         const dx = offset.x ?? 0;
         const dz = offset.z ?? 0;
         const upstream = getFirstUpstream(inputs, ["PositionProvider", "Positions"]);

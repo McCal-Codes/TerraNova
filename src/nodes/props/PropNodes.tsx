@@ -1,5 +1,6 @@
 import { memo } from "react";
 import { BaseNode, type TypedNodeProps } from "@/nodes/shared/BaseNode";
+import { OffsetFields } from "@/nodes/shared/OffsetFields";
 import { getHandles } from "@/nodes/handleRegistry";
 import { AssetCategory } from "@/schema/types";
 import { safeDisplay } from "@/nodes/shared/displayUtils";
@@ -376,7 +377,7 @@ export const QueuePropNode = memo(function QueuePropNode(props: TypedNodeProps) 
 export const OffsetPropNode = memo(function OffsetPropNode(props: TypedNodeProps) {
   return (
     <BaseNode {...props} category={AssetCategory.Prop} handles={getHandles("Prop:Offset")}>
-      <div className="text-tn-text-muted text-center py-1">Offset</div>
+      <OffsetFields fields={props.data.fields} />
     </BaseNode>
   );
 });

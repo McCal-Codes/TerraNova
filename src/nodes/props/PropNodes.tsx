@@ -18,7 +18,7 @@ import { useCompoundHandles } from "@/hooks/useCompoundHandles";
 // ── Hoisted handle arrays ───────────────────────────────────────────────
 const PROP_OUTPUT_HANDLES = [propOutput()];
 const DENSITY_PROP_HANDLES = [
-  densityInput("DensityFunction", "Density"),
+  densityInput("Density", "Density"),
   materialInput("Material", "Material"),
   propOutput(),
 ];

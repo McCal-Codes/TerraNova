@@ -111,7 +111,7 @@ export function evaluateVectorProvider(
     case "Exported":
     case "Imported": {
       // Passthrough: follow the connected vector input
-      const srcId = inputs.get("VectorProvider") ?? inputs.get("Input");
+      const srcId = inputs.get(type === "Cache" ? "Vector" : "VectorProvider");
       if (!srcId) return ZERO_VEC3;
       return evaluateVectorProvider(srcId, x, y, z, nodeById, inputEdges, densityEvaluate);
     }

@@ -7,8 +7,8 @@ import { SchemaFields } from "@/nodes/shared/SchemaFields";
 // ── Hoisted handle arrays ───────────────────────────────────────────────
 const VECTOR_OUTPUT_HANDLES = [vectorOutput()];
 const DENSITY_GRADIENT_VECTOR_HANDLES = [densityInput("Density", "Density"), vectorOutput()];
-const CACHE_VECTOR_HANDLES = [vectorInput("VectorProvider", "Vector"), vectorOutput()];
-const EXPORTED_VECTOR_HANDLES = [vectorInput("Input", "Input"), vectorOutput()];
+const CACHE_VECTOR_HANDLES = [vectorInput("Vector", "Vector"), vectorOutput()];
+const EXPORTED_VECTOR_HANDLES = [vectorInput("VectorProvider", "Vector"), vectorOutput()];
 
 export const ConstantVectorNode = memo(function ConstantVectorNode(props: TypedNodeProps) {
   const data = props.data;

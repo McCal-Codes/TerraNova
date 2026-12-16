@@ -94,3 +94,8 @@ describe("DensityGradient vector provider", () => {
     expect(v.z).toBeCloseTo(0);
   });
 });
+
+it.each([["Cache", "Vector"], ["Exported", "VectorProvider"]])("%s passes on the vector connected to its %s port", (type, port) => {
+  const g = graph({ p: { type }, v: { type: "Constant", fields: { Vector: { X: 1, Y: 2, Z: 3 } } } }, { p: { [port]: "v" } });
+  expect(evaluateVectorProvider("p", 0, 0, 0, g.nodeById, g.inputEdges, noDensity)).toEqual({ x: 1, y: 2, z: 3 });
+});

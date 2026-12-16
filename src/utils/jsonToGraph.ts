@@ -55,8 +55,11 @@ const HANDLE_MIGRATION: Record<string, Record<string, string>> = {
   // V2 uses singular "Material" field; registry expects "Materials[0]"
   "Material:SimpleHorizontal":  { Material: "Materials[0]" },
   "Material:Striped":           { Material: "Materials[0]" },
-  // Saved under the editor's own name up to 0.1.8-alpha.6; the game reads "Density"
+  // Saved under the editor's own names up to 0.1.8-alpha.6; the game reads the new ones
   "Vector:DensityGradient":     { DensityFunction: "Density" },
+  "Vector:Cache":               { VectorProvider: "Vector" },
+  "Vector:Exported":            { Input: "VectorProvider" },
+  "Prop:Density":               { DensityFunction: "Density" },
 };
 
 function migrateHandle(nodeType: string, rawType: string, handle: string): string {

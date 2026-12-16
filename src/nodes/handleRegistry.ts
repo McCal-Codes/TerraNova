@@ -340,7 +340,7 @@ const HANDLE_OVERRIDES: Record<string, HandleDef[]> = {
   "Prop:Weighted": [propInput("Entries[0]", "Entry 0"), propInput("Entries[1]", "Entry 1"), propOutput()],
   "Prop:Exported": [propInput("Input", "Input"), propOutput()],
 
-  "Prop:Density": [densityInput("DensityFunction", "Density"), materialInput("Material", "Material"), propOutput()],
+  "Prop:Density": [densityInput("Density", "Density"), materialInput("Material", "Material"), propOutput()],
   "Prop:Conditional": [densityInput("Condition", "Condition"), propInput("TrueInput", "True"), propInput("FalseInput", "False"), propOutput()],
   "Prop:Surface": [patternInput("Pattern", "Pattern"), scannerInput("Scanner", "Scanner"), propOutput()],
   "Prop:Cave": [patternInput("Pattern", "Pattern"), scannerInput("Scanner", "Scanner"), propOutput()],
@@ -412,8 +412,8 @@ const HANDLE_OVERRIDES: Record<string, HandleDef[]> = {
   "Vector:Constant": [vectorOutput()],
   "Vector:Imported": [vectorOutput()],
   "Vector:DensityGradient": [densityInput("Density", "Density"), vectorOutput()],
-  "Vector:Cache": [vectorInput("VectorProvider", "Vector"), vectorOutput()],
-  "Vector:Exported": [vectorInput("Input", "Input"), vectorOutput()],
+  "Vector:Cache": [vectorInput("Vector", "Vector"), vectorOutput()],
+  "Vector:Exported": [vectorInput("VectorProvider", "Vector"), vectorOutput()],
 
   // ── Environment Provider ────────────────────────────────────────────
 

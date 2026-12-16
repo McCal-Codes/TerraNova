@@ -252,19 +252,31 @@ describe("values other fields stood in for", () => {
     expect((out.VectorProvider as { Vector: unknown }).Vector).toMatchObject({ Type: "Constant", Vector: { X: 0, Y: 30, Z: -15 } });
   });
 
-  // The second name is what TerraNova wrote before; those files still have to open.
-  it.each(["Density", "DensityFunction"])("connects and saves the density of a gradient vector stored as %s", (name) => {
-    const { nodes, edges } = jsonToGraph(normalizeImport({
-      Type: "Angle",
-      VectorProvider: { Type: "DensityGradient", SampleDistance: 2, [name]: noise },
-    }) as Parameters<typeof jsonToGraph>[0]);
-    const gradient = nodes.find((node) => node.type === "Vector:DensityGradient")!;
-    const ports = HANDLE_REGISTRY["Vector:DensityGradient"].filter((port) => port.type === "target").map((port) => port.id);
-    expect(edges.filter((edge) => edge.target === gradient.id).map((edge) => edge.targetHandle)).toEqual(ports);
+  // `before` is the name TerraNova wrote until now; those files still have to open.
+  describe.each([
+    { port: "Vector:DensityGradient", name: "Density", before: "DensityFunction" },
+    { port: "Vector:Cache", name: "Vector", before: "VectorProvider" },
+    { port: "Vector:Exported", name: "VectorProvider", before: "Input" },
+    { port: "Prop:Density", name: "Density", before: "DensityFunction" },
+  ])("the input of $port", ({ port, name, before }) => {
+    const [category, type] = port.split(":");
+    const child = name === "Density" ? noise : { Type: "Constant", Vector: { X: 1, Y: 2, Z: 3 } };
 
-    const provider = normalizeExport(graphToJson(nodes, edges)!).VectorProvider;
-    expect(provider).toMatchObject({ Type: "DensityGradient", SampleDistance: 2, Density: { Type: "SimplexNoise2D" } });
-    expect(provider).not.toHaveProperty("DensityFunction");
+    it.each([name, before])("is connected and saved as the game reads it when stored as %s", (stored) => {
+      const node = { Type: type, [stored]: child };
+      const { nodes, edges } = jsonToGraph(normalizeImport({
+        $NodeId: "Root-00000000-0000-0000-0000-000000000000",
+        ...(category === "Prop" ? { Type: "Union", Props: [node] } : { Type: "Angle", VectorProvider: node }),
+      }) as Parameters<typeof jsonToGraph>[0]);
+      const opened = nodes.find((n) => n.type === port)!;
+      expect(edges.filter((edge) => edge.target === opened.id).map((edge) => edge.targetHandle)).toEqual([name]);
+      expect(HANDLE_REGISTRY[port].some((handle) => handle.type === "target" && handle.id === name)).toBe(true);
+
+      const root = normalizeExport(graphToJson(nodes, edges)!);
+      const out = category === "Prop" ? (root.Props as unknown[])[0] : root.VectorProvider;
+      expect(out).toMatchObject({ Type: type, [name]: child });
+      expect(out).not.toHaveProperty(before);
+    });
   });
 
   it("reads the first input of a node that has too many, and keeps the rest", () => {

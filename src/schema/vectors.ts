@@ -27,7 +27,7 @@ export interface DensityGradientVector extends VectorProviderFields {
 
 export interface CacheVector extends VectorProviderFields {
   Type: "Cache";
-  VectorProvider?: VectorProviderFields;
+  Vector?: VectorProviderFields;
 }
 
 export type AnyVectorProvider =

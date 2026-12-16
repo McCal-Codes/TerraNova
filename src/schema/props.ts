@@ -57,7 +57,7 @@ export interface ClusterProp extends PropFields {
 
 export interface DensityProp extends PropFields {
   Type: "Density";
-  DensityFunction?: unknown;
+  Density?: unknown;
   Material?: unknown;
 }
 

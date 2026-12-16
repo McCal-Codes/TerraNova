@@ -15,8 +15,8 @@ pub enum VectorProviderType {
         sample_distance: f64,
     },
     Cache {
-        #[serde(rename = "VectorProvider")]
-        vector_provider: Option<Value>,
+        #[serde(rename = "Vector")]
+        vector: Option<Value>,
     },
     Exported {
         #[serde(rename = "SingleInstance", default)]

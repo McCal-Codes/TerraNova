@@ -10,6 +10,7 @@ import { exportAssetFile, copyFile, readAssetFile, listDirectory } from "@/utils
 import { buildPropEntryFromSection } from "@/utils/propSectionAssets";
 import { sortPropSectionKeys } from "@/utils/propSectionKeys";
 import type { DirectoryEntryData } from "@/utils/ipc";
+import { migrateContentFieldsToFramework } from "@/utils/terrainPreviewLevel";
 import {
   deriveHytaleModIdentity,
   isUnderDirectory,
@@ -76,17 +77,10 @@ export function serializeCurrentFile(): Record<string, unknown> | null {
     const densityJson = graphToJson(nodes, edges);
     if (densityJson) output.Density = densityJson;
     const noiseRangeResult = normalizeExport(output, nodes, preservedNodeEditorMetadata) as Record<string, unknown>;
-    // ContentFields → Framework conversion for Hytale compatibility
-    if (Array.isArray(noiseRangeResult.ContentFields) && (!noiseRangeResult.Framework || (Array.isArray(noiseRangeResult.Framework) && noiseRangeResult.Framework.length === 0) || (typeof noiseRangeResult.Framework === "object" && Object.keys(noiseRangeResult.Framework as object).length === 0))) {
-      const entries = (noiseRangeResult.ContentFields as Record<string, unknown>[]).map((cf) => ({
-        Name: (cf.Name ?? cf.name) as string,
-        Value: (cf.Y ?? cf.y ?? cf.Value ?? cf.value) as number,
-      }));
-      noiseRangeResult.Framework = [{ Type: "DecimalConstants", Entries: entries }];
-      delete noiseRangeResult.ContentFields;
-    }
-    delete noiseRangeResult.Skip;
-    return noiseRangeResult;
+    // Legacy ContentFields heights move into Framework, where the game reads them.
+    const migrated = { ...migrateContentFieldsToFramework(noiseRangeResult) };
+    delete migrated.Skip;
+    return migrated;
   }
 
   // Settings files
@@ -451,14 +445,7 @@ async function convertFileForExport(sourcePath: string): Promise<Record<string, 
     // NoiseRange post-processing: ContentFields → Framework, strip root Skip
     if (result.Type === "NoiseRange") {
       result = { ...result };
-      if (Array.isArray(result.ContentFields) && (!result.Framework || (Array.isArray(result.Framework) && result.Framework.length === 0) || (typeof result.Framework === "object" && Object.keys(result.Framework as object).length === 0))) {
-        const entries = (result.ContentFields as Record<string, unknown>[]).map((cf) => ({
-          Name: (cf.Name ?? cf.name) as string,
-          Value: (cf.Y ?? cf.y ?? cf.Value ?? cf.value) as number,
-        }));
-        result.Framework = [{ Type: "DecimalConstants", Entries: entries }];
-        delete result.ContentFields;
-      }
+      result = migrateContentFieldsToFramework(result);
       delete result.Skip;
     }
 

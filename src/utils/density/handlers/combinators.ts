@@ -89,13 +89,13 @@ interface MultiMixKeyedEntry {
  *
  * The node carries two key shapes and both are live:
  *
- *  - **Editor form**: `Keys` is a flat number[], densities arrive on
- *    `Densities[i]` handles and the selector on `Selector`.
- *  - **Hytale native form**: `Keys` is [{Value, DensityIndex}], densities
- *    arrive on `Inputs[i]`, and the selector is the one input no key refers to.
- *    Confirmed against Example_Multi_Mixer_Curve/Horizontal and the jar, where
- *    `MultiMixDensity(List<Key>, Density)` takes the keys plus one influence
- *    density with the keyed densities supplied separately via `setInputs`.
+ *  - **New node**: `Keys` is a flat number[], one per `Densities[i]`.
+ *  - **Opened file**: `Keys` is [{Value, DensityIndex}].
+ *
+ * Both have the densities on `Densities[i]` and the selector on `Selector`. A graph
+ * from before that has everything on `Inputs[i]`, as the file does, and there the
+ * last input is the selector: `MultiMixDensityAsset.build` takes `getLast()`. It
+ * gives a key that points past the densities none, and drops such keys at the ends.
  *
  * A third, unrelated shape exists: TerraNova's BlendCurve exports as a 3-input
  * MultiMix with a Curve and no Keys. That is handled by the importer's named
@@ -105,37 +105,24 @@ const handleMultiMix: NodeHandler = (ctx, fields, inputs, x, y, z) => {
   const rawKeys = fields.Keys;
   if (!Array.isArray(rawKeys) || rawKeys.length === 0) return 0;
 
-  const keyed = typeof rawKeys[0] === "object" && rawKeys[0] !== null;
+  let inputCount = 0;
+  while (inputs.has(`Inputs[${inputCount}]`)) inputCount++;
+  const selector = ctx.getInput(inputs, inputCount > 0 ? `Inputs[${inputCount - 1}]` : "Selector", x, y, z);
+  const handleOf = (index: number): string =>
+    inputCount === 0 ? `Densities[${index}]` : index < inputCount - 1 ? `Inputs[${index}]` : "";
 
-  // Normalise both shapes to (value, handle) pairs.
-  let entries: { value: number; handle: string }[];
-  let selector: number;
-
-  if (keyed) {
-    const keys = rawKeys as MultiMixKeyedEntry[];
-    let inputCount = 0;
-    while (inputs.has(`Inputs[${inputCount}]`)) inputCount++;
-    if (inputCount === 0) return 0;
-
-    const referenced = new Set(keys.map((k) => k.DensityIndex));
-    let selectorIndex = -1;
-    for (let i = 0; i < inputCount; i++) {
-      if (!referenced.has(i)) selectorIndex = i;
-    }
-    if (selectorIndex < 0) selectorIndex = inputCount - 1;
-
-    selector = ctx.getInput(inputs, `Inputs[${selectorIndex}]`, x, y, z);
-    entries = keys.map((k) => ({ value: k.Value, handle: `Inputs[${k.DensityIndex}]` }));
-  } else {
-    const keys = rawKeys as number[];
-    selector = ctx.getInput(inputs, "Selector", x, y, z);
-    entries = keys.map((value, idx) => ({ value, handle: `Densities[${idx}]` }));
-  }
+  const entries = (rawKeys as (number | MultiMixKeyedEntry)[]).map((key, index) =>
+    typeof key === "number"
+      ? { value: key, handle: handleOf(index) }
+      : { value: Number(key.Value ?? 0), handle: handleOf(Number(key.DensityIndex ?? 0)) });
 
   const at = (handle: string): number => ctx.getInput(inputs, handle, x, y, z);
 
   // Sort by key value so bracketing works regardless of authoring order.
   const sorted = [...entries].sort((a, b) => a.value - b.value);
+  while (sorted.length > 0 && !inputs.has(sorted[0].handle)) sorted.shift();
+  while (sorted.length > 0 && !inputs.has(sorted[sorted.length - 1].handle)) sorted.pop();
+  if (sorted.length === 0) return 0;
   if (selector <= sorted[0].value) return at(sorted[0].handle);
   const last = sorted[sorted.length - 1];
   if (selector >= last.value) return at(last.handle);

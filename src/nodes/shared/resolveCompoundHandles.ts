@@ -1,6 +1,6 @@
 import type { Edge } from "@xyflow/react";
 import type { HandleDef } from "@/nodes/shared/handles";
-import { categoryInput } from "@/nodes/shared/handles";
+import { categoryInput, unusedInput } from "@/nodes/shared/handles";
 import { COMPOUND_PORTS } from "@/nodes/shared/compoundPorts";
 import { getHandles } from "@/nodes/handleRegistry";
 
@@ -15,7 +15,10 @@ export function resolveCompoundHandles(
 ): HandleDef[] {
   const staticHandles = getHandles(nodeType);
   const config = COMPOUND_PORTS[nodeType];
-  if (!config) return staticHandles;
+  if (!config) {
+    const unused = edges.flatMap((edge) => (edge.target === nodeId && unusedInput(staticHandles, edge.targetHandle ?? "")) || []);
+    return unused.length > 0 ? [...staticHandles, ...unused] : staticHandles;
+  }
 
   const { arrayBase, label, category, minSlots } = config;
   const pattern = new RegExp(

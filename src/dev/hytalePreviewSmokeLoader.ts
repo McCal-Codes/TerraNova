@@ -9,6 +9,7 @@ import {
 } from "@/utils/densityExportRegistry";
 import { parseContentFieldsFromWorldStructure } from "@/utils/terrainPreviewLevel";
 import { analyzeGraphPreviewFeatures } from "@/utils/graphPreviewFeatures";
+import { collectExternalImportedNames } from "@/utils/densityExportRegistry";
 import { getNodeType } from "@/utils/density/evalTypes";
 import { biomeGraphFromBiome } from "@/utils/biomePreviewGraph";
 
@@ -59,7 +60,7 @@ function extractExportBody(record: Record<string, unknown>): Record<string, unkn
 
 function densityExportFromJson(json: Record<string, unknown>, idPrefix: string) {
   const body = typeof json.Type === "string" ? extractExportBody(json) : json;
-  return jsonToGraph(normalizeImport(body), 0, 0, idPrefix);
+  return jsonToGraph(normalizeImport(body), 0, 0, idPrefix, "Density");
 }
 
 export function loadBiomeJsonSync(cacheRoot: string, relativePath: string): Record<string, unknown> {
@@ -85,7 +86,7 @@ function walkCollectExports(
 }
 
 function densityExportFromNamedBody(name: string, body: Record<string, unknown>) {
-  return jsonToGraph(normalizeImport(body), 0, 0, `smoke_${name}`);
+  return jsonToGraph(normalizeImport(body), 0, 0, `smoke_${name}`, "Density");
 }
 
 function loadSingleDensityExport(cacheRoot: string, name: string) {
@@ -129,11 +130,74 @@ function loadSingleDensityExport(cacheRoot: string, name: string) {
   return null;
 }
 
+function listJsonFiles(folder: string, out: string[] = []): string[] {
+  if (!existsSync(folder)) return out;
+  for (const entry of readdirSync(folder, { withFileTypes: true })) {
+    const full = path.join(folder, entry.name);
+    if (entry.isDirectory()) listJsonFiles(full, out);
+    else if (entry.name.toLowerCase().endsWith(".json")) out.push(full);
+  }
+  return out;
+}
+
+const exportIndexByRoot = new Map<string, Map<string, Record<string, unknown>>>();
+
+/**
+ * Every density export under the cache, by name. The game resolves an Imported
+ * name against all loaded assets, so shared densities in subfolders
+ * (Density/Base_Simplex, Density/Maps) and exports declared inside biome or
+ * world structure files count too. A Density file also answers to its file name.
+ */
+function densityExportIndex(cacheRoot: string): Map<string, Record<string, unknown>> {
+  const cached = exportIndexByRoot.get(cacheRoot);
+  if (cached) return cached;
+  const index = new Map<string, Record<string, unknown>>();
+  const generatorRoot = path.join(cacheRoot, "Server/HytaleGenerator");
+  const densityRoot = path.join(generatorRoot, "Density");
+  const files = [
+    ...listJsonFiles(densityRoot),
+    ...listJsonFiles(path.join(generatorRoot, "Biomes")),
+    ...listJsonFiles(path.join(generatorRoot, "WorldStructures")),
+  ];
+  for (const filePath of files) {
+    let json: Record<string, unknown>;
+    try {
+      json = JSON.parse(readFileSync(filePath, "utf-8")) as Record<string, unknown>;
+    } catch {
+      continue;
+    }
+    const found = new Map<string, Record<string, unknown>>();
+    walkCollectExports(json, found);
+    if (filePath.startsWith(densityRoot) && typeof json.Type === "string") {
+      const stem = path.basename(filePath).replace(/\.json$/i, "");
+      if (!found.has(stem)) found.set(stem, extractExportBody(json));
+    }
+    for (const [name, body] of found) {
+      // An export that did not unwrap to a density input is another kind of
+      // export under the same name (a vector provider, for one). Not a density.
+      if (body?.Type === "Exported") continue;
+      if (!index.has(name) && body?.Type) index.set(name, body);
+    }
+  }
+  exportIndexByRoot.set(cacheRoot, index);
+  return index;
+}
+
+/** Loads the named exports and, transitively, whatever those import. */
 export function loadDensityExportsSync(cacheRoot: string, names: string[]): DensityExportMap {
   const out: DensityExportMap = {};
-  for (const name of names) {
-    const graph = loadSingleDensityExport(cacheRoot, name);
-    if (graph) out[name] = graph;
+  const index = densityExportIndex(cacheRoot);
+  const pending = [...names];
+  const seen = new Set<string>();
+  while (pending.length > 0) {
+    const name = pending.pop()!;
+    if (seen.has(name)) continue;
+    seen.add(name);
+    const body = index.get(name);
+    const graph = body ? densityExportFromNamedBody(name, body) : loadSingleDensityExport(cacheRoot, name);
+    if (!graph) continue;
+    out[name] = graph;
+    pending.push(...collectExternalImportedNames(graph.nodes, graph.edges));
   }
   return out;
 }
@@ -166,6 +230,8 @@ export interface HytaleTerrainSetup {
   contentFields: Record<string, number>;
   features: ReturnType<typeof analyzeGraphPreviewFeatures>;
   externalDensityExports: DensityExportMap;
+  /** Names the biome imports; any not in externalDensityExports were not found. */
+  importNames: string[];
 }
 
 export function buildHytaleTerrainSetup(
@@ -192,6 +258,7 @@ export function buildHytaleTerrainSetup(
     contentFields,
     features,
     externalDensityExports,
+    importNames: graph.importNames,
   };
 }
 

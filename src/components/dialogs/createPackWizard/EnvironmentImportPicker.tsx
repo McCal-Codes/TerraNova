@@ -32,6 +32,7 @@ export function EnvironmentImportPicker({ value, onChange }: EnvironmentImportPi
       }
     >
       <select
+        aria-label="Environment"
         value={selected}
         onChange={(e) => onChange(e.target.value)}
         disabled={loading && options.length === 0}

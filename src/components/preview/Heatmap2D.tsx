@@ -766,12 +766,15 @@ const Heatmap2DInner = forwardRef<HTMLCanvasElement, Heatmap2DProps>(function He
           style={{ transformOrigin: "center center", willChange: "transform" }}
         >
           <canvas
+            role="img"
+            aria-label="Density heatmap"
             ref={setRefs}
             data-tn-heatmap-base
             className={`absolute inset-0 w-full h-full border ${usgsTopoStyle ? "border-[#c4b89a]" : "border-tn-border"}`}
             style={{ imageRendering: canvasTransform.scale > 2 ? "auto" : "pixelated" }}
           />
           <canvas
+            aria-hidden
             ref={overlayRef}
             data-tn-heatmap-overlay
             className="absolute inset-0 w-full h-full"
@@ -831,9 +834,9 @@ const Heatmap2DInner = forwardRef<HTMLCanvasElement, Heatmap2DProps>(function He
 
       {!usgsTopoStyle && (
         <div className="absolute bottom-3 right-3 flex items-end gap-1">
-          <span className="font-mono text-[9px] text-tn-text-muted">low</span>
+          <span className="font-mono text-[10px] text-tn-text-muted">low</span>
           <div className="h-2 w-24 rounded-sm" style={{ background: cm.cssGradient }} />
-          <span className="font-mono text-[9px] text-tn-text-muted">high</span>
+          <span className="font-mono text-[10px] text-tn-text-muted">high</span>
         </div>
       )}
 

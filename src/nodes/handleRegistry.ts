@@ -8,7 +8,7 @@ import {
   propInput, propOutput,
   scannerInput, scannerOutput,
   assignmentInput, assignmentOutput,
-  vectorInput, vectorOutput,
+  pointInput, vectorInput, vectorOutput,
   conditionInput,
   environmentInput, environmentOutput,
   tintInput, tintOutput,
@@ -16,7 +16,12 @@ import {
   blockMaskOutput,
   directionalityInput,
   directionalityOutput,
+  optionalInput,
+  categoryInput,
+  categoryOutput,
+  unusedInput,
 } from "./shared/handles";
+import { COMPOUND_PORTS } from "./shared/compoundPorts";
 import { getSchemaHandles, getAllSchemaTypes } from "@/schema/schemaLoader";
 import { AssetCategory } from "@/schema/types";
 import connectionsData from "@/data/connections.json";
@@ -41,6 +46,15 @@ export const NON_CONNECTABLE_NODE_TYPES = new Set(["group", "comment", "frame", 
 const HANDLE_OVERRIDES: Record<string, HandleDef[]> = {
   // ── Editor-only nodes ───────────────────────────────────────────────
   Root: [densityInput("input", "Input")],
+
+  // ── Lists, as numbered slots ────────────────────────────────────────
+  ...Object.fromEntries(["Condition:AndCondition", "Condition:OrCondition", "PropDistribution:Union", "Nor", "Xor"].map((type) => {
+    const { arrayBase, label, category } = COMPOUND_PORTS[type];
+    return [type, [
+      ...[0, 1].map((i) => categoryInput(`${arrayBase}[${i}]`, `${label} ${i}`, category)),
+      categoryOutput("output", "Output", category),
+    ]];
+  })),
 
   // ── Density ─────────────────────────────────────────────────────────
 
@@ -118,6 +132,11 @@ const HANDLE_OVERRIDES: Record<string, HandleDef[]> = {
   Switch: [densityInput("Inputs[0]", "Case 0"), densityInput("Inputs[1]", "Case 1"), densityOutput()],
   TerrainBoolean: [densityInput("Inputs[0]", "Input"), densityInput("Inputs[1]", "Input"), densityOutput()],
 
+  // True/false nodes: a value counts as true when it is not exactly 0
+  ...Object.fromEntries(["LessOrEqual", "LessThan", "GreaterOrEqual", "GreaterThan", "Equal", "Comparator"].map((type) =>
+    [type, [densityInput("Inputs[0]", "A"), densityInput("Inputs[1]", "B"), densityOutput()]])),
+  Selector: [densityInput("Inputs[0]", "True"), densityInput("Inputs[1]", "False"), densityInput("Inputs[2]", "Condition"), densityOutput()],
+
   // Triple-input density
   Interpolate: [densityInput("InputA", "Input"), densityInput("InputB", "Input"), densityInput("Factor", "Factor"), densityOutput()],
   Mix: [densityInput("InputA", "Input"), densityInput("InputB", "Input"), densityInput("Factor", "Factor"), densityOutput()],
@@ -125,6 +144,7 @@ const HANDLE_OVERRIDES: Record<string, HandleDef[]> = {
   RangeChoice: [densityInput("Condition", "Condition"), densityInput("TrueInput", "True"), densityInput("FalseInput", "False"), densityOutput()],
 
   // Additional math
+  Trig: [densityInput("Input", "Input"), densityOutput()],
   Pow: [densityInput("Input", "Input"), densityOutput()],
 
   // Smooth operations
@@ -143,13 +163,13 @@ const HANDLE_OVERRIDES: Record<string, HandleDef[]> = {
   BaseHeight: [densityOutput()],
   Offset: [densityInput("Input", "Input"), densityInput("Offset", "Offset"), densityOutput()],
   Distance: [curveInput("Curve", "Curve"), densityOutput()],
-  PositionsCellNoise: [positionInput("Positions", "Positions"), curveInput("ReturnCurve", "Return Curve"), densityOutput()],
+  PositionsCellNoise: [positionInput("Positions", "Positions"), curveInput("ReturnCurve", "Return Curve"), densityInput("ReturnDensity", "Cell Value"), densityOutput()],
 
   // Additional density types
   XOverride: [densityInput("Input", "Input"), densityOutput()],
   ZOverride: [densityInput("Input", "Input"), densityOutput()],
   SmoothCeiling: [densityInput("Input", "Input"), densityOutput()],
-  Gradient: [densityInput("Input", "Input"), densityOutput()],
+  Gradient: [densityInput("Input", "Input"), pointInput("Axis", "Axis"), densityOutput()],
   Amplitude: [densityInput("Input", "Input"), densityInput("Amplitude", "Amplitude"), densityOutput()],
   YSampled: [densityInput("Input", "Input"), densityInput("YProvider", "Y Provider"), densityOutput()],
   SwitchState: [densityOutput()],
@@ -161,7 +181,7 @@ const HANDLE_OVERRIDES: Record<string, HandleDef[]> = {
   Terrain: [densityOutput()],
   CellWallDistance: [densityOutput()],
   DistanceToBiomeEdge: [densityOutput()],
-  Pipeline: [densityInput("Input", "Input"), densityOutput()],
+  Pipeline: [densityInput("Input", "Input"), densityInput("Pipeline[0]", "Stage 0"), densityOutput()],
 
   // Shape SDFs
   Ellipsoid: [curveInput("Curve", "Curve"), densityOutput()],
@@ -173,8 +193,10 @@ const HANDLE_OVERRIDES: Record<string, HandleDef[]> = {
   Axis: [curveInput("Curve", "Curve"), densityOutput()],
   Angle: [vectorInput("VectorProvider", "VectorProvider"), vectorInput("Vector", "Vector"), densityOutput()],
   Cache2D: [densityInput("Input", "Input"), densityOutput()],
-  OffsetConstant: [densityOutput()],
+  OffsetConstant: [densityInput("Input", "Input"), densityOutput()],
   Exported: [densityInput("Input", "Input"), densityOutput()],
+
+  Graph: [pointInput("CacheCellSize", "Cache Cell Size"), densityOutput()],
 
   // Multi-input blending
   MultiMix: [densityInput("Selector", "Selector"), densityInput("Densities[0]", "Density 0"), densityInput("Densities[1]", "Density 1"), densityInput("Densities[2]", "Density 2"), densityInput("Densities[3]", "Density 3"), densityOutput()],
@@ -199,26 +221,26 @@ const HANDLE_OVERRIDES: Record<string, HandleDef[]> = {
   "Curve:Power": [curveOutput()],
   "Curve:Imported": [curveOutput()],
 
-  "Curve:Inverter": [curveInput("Input", "Input"), curveOutput()],
-  "Curve:Not": [curveInput("Input", "Input"), curveOutput()],
-  "Curve:Clamp": [curveInput("Input", "Input"), curveOutput()],
+  "Curve:Inverter": [curveInput("Curve", "Curve"), curveOutput()],
+  "Curve:Not": [curveInput("Curve", "Curve"), curveOutput()],
+  "Curve:Clamp": [curveInput("Curve", "Curve"), curveOutput()],
   "Curve:LinearRemap": [curveInput("Input", "Input"), curveOutput()],
   "Curve:Cache": [curveInput("Input", "Input"), curveOutput()],
   "Curve:Exported": [curveInput("Input", "Input"), curveOutput()],
 
-  "Curve:Floor": [curveInput("Input", "Input"), curveOutput()],
-  "Curve:Ceiling": [curveInput("Input", "Input"), curveOutput()],
-  "Curve:SmoothFloor": [curveInput("Input", "Input"), curveOutput()],
-  "Curve:SmoothCeiling": [curveInput("Input", "Input"), curveOutput()],
-  "Curve:SmoothClamp": [curveInput("Input", "Input"), curveOutput()],
+  "Curve:Floor": [curveInput("Curve", "Curve"), curveOutput()],
+  "Curve:Ceiling": [curveInput("Curve", "Curve"), curveOutput()],
+  "Curve:SmoothFloor": [curveInput("Curve", "Curve"), curveOutput()],
+  "Curve:SmoothCeiling": [curveInput("Curve", "Curve"), curveOutput()],
+  "Curve:SmoothClamp": [curveInput("Curve", "Curve"), curveOutput()],
 
-  "Curve:Multiplier": [curveInput("Inputs[0]", "Input"), curveInput("Inputs[1]", "Input"), curveOutput()],
-  "Curve:Sum": [curveInput("Inputs[0]", "Input"), curveInput("Inputs[1]", "Input"), curveOutput()],
+  "Curve:Multiplier": [curveInput("Curves[0]", "Curve"), curveInput("Curves[1]", "Curve"), curveOutput()],
+  "Curve:Sum": [curveInput("Curves[0]", "Curve"), curveInput("Curves[1]", "Curve"), curveOutput()],
   "Curve:Blend": [curveInput("Inputs[0]", "Input"), curveInput("Inputs[1]", "Input"), curveOutput()],
-  "Curve:Min": [curveInput("Inputs[0]", "Input"), curveInput("Inputs[1]", "Input"), curveOutput()],
-  "Curve:Max": [curveInput("Inputs[0]", "Input"), curveInput("Inputs[1]", "Input"), curveOutput()],
-  "Curve:SmoothMin": [curveInput("Inputs[0]", "Input"), curveInput("Inputs[1]", "Input"), curveOutput()],
-  "Curve:SmoothMax": [curveInput("Inputs[0]", "Input"), curveInput("Inputs[1]", "Input"), curveOutput()],
+  "Curve:Min": [curveInput("Curves[0]", "Curve"), curveInput("Curves[1]", "Curve"), curveOutput()],
+  "Curve:Max": [curveInput("Curves[0]", "Curve"), curveInput("Curves[1]", "Curve"), curveOutput()],
+  "Curve:SmoothMin": [curveInput("CurveA", "Curve A"), curveInput("CurveB", "Curve B"), curveOutput()],
+  "Curve:SmoothMax": [curveInput("CurveA", "Curve A"), curveInput("CurveB", "Curve B"), curveOutput()],
 
   // ── Material Provider ───────────────────────────────────────────────
 
@@ -244,14 +266,14 @@ const HANDLE_OVERRIDES: Record<string, HandleDef[]> = {
 
   "Material:Queue": [materialInput("Queue[0]", "Material 0"), materialInput("Queue[1]", "Material 1"), materialOutput()],
   "Material:FieldFunction": [densityInput("FieldFunction", "Field Fn"), materialInput("Materials[0]", "Material 0"), materialInput("Materials[1]", "Material 1"), materialOutput()],
-  "Material:Solidity": [densityInput("SolidityFunction", "Solidity"), materialOutput()],
-  "Material:SimpleHorizontal": [materialInput("Materials[0]", "Material 0"), materialInput("Materials[1]", "Material 1"), materialOutput()],
-  "Material:DownwardDepth": [materialInput("Input", "Input"), materialOutput()],
-  "Material:UpwardDepth": [materialInput("Input", "Input"), materialOutput()],
-  "Material:DownwardSpace": [materialInput("Input", "Input"), materialOutput()],
-  "Material:UpwardSpace": [materialInput("Input", "Input"), materialOutput()],
-  "Material:Striped": [materialInput("Materials[0]", "Material 0"), materialInput("Materials[1]", "Material 1"), materialOutput()],
-  "Material:TerrainDensity": [densityInput("TerrainDensity", "Terrain Density"), materialOutput()],
+  "Material:Solidity": [materialInput("Solid", "Solid"), materialInput("Empty", "Empty"), materialOutput()],
+  "Material:SimpleHorizontal": [materialInput("Material", "Material"), materialOutput()],
+  "Material:DownwardDepth": [materialInput("Material", "Material"), materialOutput()],
+  "Material:UpwardDepth": [materialInput("Material", "Material"), materialOutput()],
+  "Material:DownwardSpace": [materialInput("Material", "Material"), materialOutput()],
+  "Material:UpwardSpace": [materialInput("Material", "Material"), materialOutput()],
+  "Material:Striped": [materialInput("Material", "Material"), materialOutput()],
+  "Material:TerrainDensity": [materialInput("Materials[0]", "Material 0"), materialOutput()],
 
   // Layer sub-asset types
   "Material:ConstantThickness": [materialInput("Material", "Material"), materialOutput()],
@@ -269,13 +291,13 @@ const HANDLE_OVERRIDES: Record<string, HandleDef[]> = {
   "Pattern:Cuboid": [patternOutput()],
   "Pattern:Imported": [patternOutput()],
 
-  "Pattern:Floor": [patternInput("SubPattern", "Pattern"), patternOutput()],
-  "Pattern:Ceiling": [patternInput("SubPattern", "Pattern"), patternOutput()],
-  "Pattern:Wall": [patternInput("SubPattern", "Pattern"), patternOutput()],
-  "Pattern:Offset": [patternInput("SubPattern", "Pattern"), patternOutput()],
+  "Pattern:Floor": [patternInput("Floor", "Floor"), optionalInput(patternInput("Origin", "Origin")), patternOutput()],
+  "Pattern:Ceiling": [patternInput("Ceiling", "Ceiling"), optionalInput(patternInput("Origin", "Origin")), patternOutput()],
+  "Pattern:Wall": [patternInput("Wall", "Wall"), optionalInput(patternInput("Origin", "Origin")), patternOutput()],
+  "Pattern:Offset": [patternInput("Pattern", "Pattern"), pointInput("Offset", "Offset"), patternOutput()],
   "Pattern:Exported": [patternInput("Input", "Input"), patternOutput()],
-  "Pattern:Surface": [patternInput("Floor", "Floor"), patternInput("Ceiling", "Ceiling"), patternOutput()],
-  "Pattern:BlockSet": [patternInput("Patterns[0]", "Pattern 0"), patternInput("Patterns[1]", "Pattern 1"), patternOutput()],
+  "Pattern:Surface": [patternInput("Surface", "Surface"), optionalInput(patternInput("Medium", "Medium")), patternOutput()],
+  "Pattern:BlockSet": [patternOutput()],
   "Pattern:Union": [patternInput("Patterns[0]", "Pattern"), patternInput("Patterns[1]", "Pattern"), patternOutput()],
   "Pattern:Intersection": [patternInput("Patterns[0]", "Pattern"), patternInput("Patterns[1]", "Pattern"), patternOutput()],
 
@@ -285,7 +307,7 @@ const HANDLE_OVERRIDES: Record<string, HandleDef[]> = {
 
   "Pattern:And": [patternInput("Patterns[0]", "Pattern"), patternInput("Patterns[1]", "Pattern"), patternOutput()],
   "Pattern:Or": [patternInput("Patterns[0]", "Pattern"), patternInput("Patterns[1]", "Pattern"), patternOutput()],
-  "Pattern:Not": [patternInput("SubPattern", "Pattern"), patternOutput()],
+  "Pattern:Not": [patternInput("Pattern", "Pattern"), patternOutput()],
   "Pattern:Constant": [patternOutput()],
   "Pattern:FieldFunction": [densityInput("FieldFunction", "Field Fn"), patternOutput()],
 
@@ -293,24 +315,24 @@ const HANDLE_OVERRIDES: Record<string, HandleDef[]> = {
 
   "Position:List": [positionOutput()],
   "Position:Mesh2D": [positionOutput()],
-  "Position:Mesh3D": [positionOutput()],
-  "Position:SimpleHorizontal": [positionInput("PositionProvider", "Positions"), positionOutput()],
+  "Position:Mesh3D": [categoryInput("PointGenerator", "Point Generator", AssetCategory.PointGenerator), positionOutput()],
+  "Position:SimpleHorizontal": [positionInput("Positions", "Positions"), positionOutput()],
   "Position:Imported": [positionOutput()],
 
-  "Position:Occurrence": [densityInput("FieldFunction", "Field Fn"), positionInput("PositionProvider", "Positions"), positionOutput()],
-  "Position:Offset": [positionInput("PositionProvider", "Positions"), positionOutput()],
-  "Position:Cache": [positionInput("PositionProvider", "Positions"), positionOutput()],
+  "Position:Occurrence": [densityInput("FieldFunction", "Field Fn"), positionInput("Positions", "Positions"), positionOutput()],
+  "Position:Offset": [positionInput("Positions", "Positions"), pointInput("Offset", "Offset"), positionOutput()],
+  "Position:Cache": [positionInput("Positions", "Positions"), positionOutput()],
   "Position:SurfaceProjection": [positionInput("PositionProvider", "Positions"), positionOutput()],
   "Position:Exported": [positionInput("Input", "Input"), positionOutput()],
-  "Position:Union": [positionInput("Providers[0]", "Provider"), positionInput("Providers[1]", "Provider"), positionOutput()],
+  "Position:Union": [positionInput("Positions[0]", "Positions"), positionInput("Positions[1]", "Positions"), positionOutput()],
 
-  "Position:FieldFunction": [densityInput("FieldFunction", "Field Fn"), positionInput("PositionProvider", "Positions"), positionOutput()],
+  "Position:FieldFunction": [densityInput("FieldFunction", "Field Fn"), positionInput("Positions", "Positions"), positionOutput()],
   "Position:Conditional": [densityInput("Condition", "Condition"), positionInput("TrueInput", "True"), positionInput("FalseInput", "False"), positionOutput()],
   "Position:DensityBased": [densityInput("DensityFunction", "Density"), positionOutput()],
 
-  "Position:BaseHeight": [positionInput("PositionProvider", "Positions"), positionOutput()],
-  "Position:Anchor": [positionInput("PositionProvider", "Positions"), positionOutput()],
-  "Position:Bound": [positionInput("PositionProvider", "Positions"), positionOutput()],
+  "Position:BaseHeight": [positionInput("Positions", "Positions"), positionOutput()],
+  "Position:Anchor": [positionInput("Positions", "Positions"), positionOutput()],
+  "Position:Bound": [positionInput("Positions", "Positions"), positionOutput()],
   "Position:Framework": [positionOutput()],
   "Position:SquareGrid2d": [positionOutput()],
   "Position:SquareGrid3d": [positionOutput()],
@@ -323,24 +345,46 @@ const HANDLE_OVERRIDES: Record<string, HandleDef[]> = {
 
   // ── Prop ────────────────────────────────────────────────────────────
 
-  "Prop:Box": [propOutput()],
-  "Prop:Column": [propOutput()],
+  // Many of the game's own files leave out the inputs marked optional here
+  "Prop:Box": [patternInput("Pattern", "Pattern"), scannerInput("Scanner", "Scanner"), pointInput("Size", "Size"), propOutput()],
+  "Prop:Column": [
+    optionalInput(scannerInput("Scanner", "Scanner")),
+    optionalInput(blockMaskInput("BlockMask", "Block Mask")),
+    optionalInput(directionalityInput("Directionality", "Directionality")),
+    propOutput(),
+  ],
   "Prop:Prefab": [
     scannerInput("Scanner", "Scanner"),
-    patternInput("Pattern", "Pattern"),
     blockMaskInput("BlockMask", "Block Mask"),
     directionalityInput("Directionality", "Directionality"),
+    optionalInput(patternInput("MoldingPattern", "Molding Pattern")),
+    optionalInput(scannerInput("MoldingScanner", "Molding Scanner")),
     propOutput(),
   ],
   "Prop:Imported": [propOutput()],
 
-  "Prop:Cluster": [propInput("Props[0]", "Prop 0"), propInput("Props[1]", "Prop 1"), propOutput()],
+  "Prop:Cluster": [
+    propInput("Props[0]", "Prop 0"),
+    propInput("Props[1]", "Prop 1"),
+    curveInput("DistanceCurve", "Distance Curve"),
+    optionalInput(patternInput("Pattern", "Pattern")),
+    optionalInput(scannerInput("Scanner", "Scanner")),
+    propOutput(),
+  ],
   "Prop:Union": [propInput("Props[0]", "Prop 0"), propInput("Props[1]", "Prop 1"), propOutput()],
   "Prop:WeightedRandom": [propInput("Entries[0]", "Entry 0"), propInput("Entries[1]", "Entry 1"), propOutput()],
   "Prop:Weighted": [propInput("Entries[0]", "Entry 0"), propInput("Entries[1]", "Entry 1"), propOutput()],
   "Prop:Exported": [propInput("Input", "Input"), propOutput()],
 
-  "Prop:Density": [densityInput("DensityFunction", "Density"), materialInput("Material", "Material"), propOutput()],
+  "Prop:Density": [
+    densityInput("Density", "Density"),
+    materialInput("Material", "Material"),
+    optionalInput(patternInput("Pattern", "Pattern")),
+    optionalInput(scannerInput("Scanner", "Scanner")),
+    optionalInput(blockMaskInput("PlacementMask", "Placement Mask")),
+    pointInput("Range", "Range"),
+    propOutput(),
+  ],
   "Prop:Conditional": [densityInput("Condition", "Condition"), propInput("TrueInput", "True"), propInput("FalseInput", "False"), propOutput()],
   "Prop:Surface": [patternInput("Pattern", "Pattern"), scannerInput("Scanner", "Scanner"), propOutput()],
   "Prop:Cave": [patternInput("Pattern", "Pattern"), scannerInput("Scanner", "Scanner"), propOutput()],
@@ -355,7 +399,7 @@ const HANDLE_OVERRIDES: Record<string, HandleDef[]> = {
     propOutput(),
   ],
   "Prop:Mask": [
-    blockMaskInput("BlockMask", "Block Mask"),
+    blockMaskInput("Mask", "Block Mask"),
     propInput("Prop", "Prop"),
     propOutput(),
   ],
@@ -363,6 +407,7 @@ const HANDLE_OVERRIDES: Record<string, HandleDef[]> = {
   "Prop:StaticRotator": [propInput("Prop", "Prop"), propOutput()],
   "Prop:Orienter": [
     patternInput("Pattern", "Pattern"),
+    optionalInput(scannerInput("Scanner", "Scanner")),
     propInput("Prop", "Prop"),
     propOutput(),
   ],
@@ -381,7 +426,7 @@ const HANDLE_OVERRIDES: Record<string, HandleDef[]> = {
 
   "Prop:PondFiller": [propOutput()],
   "Prop:Queue": [propInput("Props[0]", "Prop 0"), propInput("Props[1]", "Prop 1"), propOutput()],
-  "Prop:Offset": [propInput("Input", "Input"), propOutput()],
+  "Prop:Offset": [propInput("Prop", "Prop"), pointInput("Offset", "Offset"), propOutput()],
   "Prop:Curve": [curveInput("Curve", "Curve"), propInput("Prop", "Prop"), propOutput()],
   "Prop:Pattern": [patternInput("Pattern", "Pattern"), propInput("Prop", "Prop"), propOutput()],
   "Prop:Static": [propInput("Prop", "Prop"), propOutput()],
@@ -411,9 +456,9 @@ const HANDLE_OVERRIDES: Record<string, HandleDef[]> = {
 
   "Vector:Constant": [vectorOutput()],
   "Vector:Imported": [vectorOutput()],
-  "Vector:DensityGradient": [densityInput("DensityFunction", "Density"), vectorOutput()],
-  "Vector:Cache": [vectorInput("VectorProvider", "Vector"), vectorOutput()],
-  "Vector:Exported": [vectorInput("Input", "Input"), vectorOutput()],
+  "Vector:DensityGradient": [densityInput("Density", "Density"), vectorOutput()],
+  "Vector:Cache": [vectorInput("Vector", "Vector"), vectorOutput()],
+  "Vector:Exported": [vectorInput("VectorProvider", "Vector"), vectorOutput()],
 
   // ── Environment Provider ────────────────────────────────────────────
 
@@ -446,8 +491,14 @@ const HANDLE_OVERRIDES: Record<string, HandleDef[]> = {
   "Directionality:Directional": [directionalityOutput()],
   "Directionality:Normal": [directionalityOutput()],
   "Directionality:Static": [patternInput("Pattern", "Pattern"), directionalityOutput()],
-  "Directionality:Random": [directionalityOutput()],
-  "Directionality:Pattern": [patternInput("Pattern", "Pattern"), directionalityOutput()],
+  "Directionality:Random": [optionalInput(patternInput("Pattern", "Pattern")), directionalityOutput()],
+  "Directionality:Pattern": [
+    optionalInput(patternInput("NorthPattern", "North")),
+    optionalInput(patternInput("SouthPattern", "South")),
+    optionalInput(patternInput("EastPattern", "East")),
+    optionalInput(patternInput("WestPattern", "West")),
+    directionalityOutput(),
+  ],
   "Directionality:Imported": [directionalityOutput()],
 };
 
@@ -549,10 +600,11 @@ export function findHandleDef(
   if (arrayMatch) {
     const base = arrayMatch[1];
     const pattern = new RegExp(`^${base.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\[\\d+\\]$`);
-    return defs.find((h) => pattern.test(h.id));
+    const listed = defs.find((h) => pattern.test(h.id));
+    if (listed) return listed;
   }
 
-  return undefined;
+  return unusedInput(defs, handleId);
 }
 
 /**

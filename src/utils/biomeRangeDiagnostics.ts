@@ -1,16 +1,38 @@
 import type { BiomeRangeEntry, NoiseRangeConfig } from "@/stores/slices/types";
 import type { GraphDiagnostic } from "@/utils/graphDiagnostics";
 import { validateBiomeRanges } from "@/utils/biomeRangeDomain";
+import { legacyOnlyBaseHeightNames } from "@/utils/terrainPreviewLevel";
 
 export interface AnalyzeNoiseRangeInput {
   biomeRanges: BiomeRangeEntry[];
   noiseRangeConfig: NoiseRangeConfig | null;
   projectBiomeNames?: string[];
+  /** The world structure file as loaded, to check where its base heights are stored. */
+  worldStructure?: Record<string, unknown> | null;
+}
+
+function analyzeBaseHeightLayout(ws: Record<string, unknown> | null | undefined): GraphDiagnostic[] {
+  if (!ws) return [];
+  const names = legacyOnlyBaseHeightNames(ws);
+  if (names.length === 0) return [];
+  return [
+    {
+      nodeId: null,
+      message:
+        `Base heights (${names.join(", ")}) are stored in the older ContentFields list, which Hytale 0.8.1 ignores: ` +
+        "the game reads them as 0 if it loads this file as it is. Export converts them, and changing a base height " +
+        "in World structure settings rewrites them where the game reads them.",
+      severity: "warning",
+      biomeSection: "BiomeRanges",
+      code: "world-structure-legacy-base-heights",
+      meta: { names },
+    },
+  ];
 }
 
 export function analyzeNoiseRange(input: AnalyzeNoiseRangeInput): GraphDiagnostic[] {
   const { biomeRanges, noiseRangeConfig, projectBiomeNames } = input;
-  const diags: GraphDiagnostic[] = [];
+  const diags: GraphDiagnostic[] = analyzeBaseHeightLayout(input.worldStructure);
   const validation = validateBiomeRanges(biomeRanges, noiseRangeConfig, { projectBiomeNames });
 
   if (biomeRanges.length === 0) {

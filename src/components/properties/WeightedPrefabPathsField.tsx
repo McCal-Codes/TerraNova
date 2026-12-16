@@ -173,7 +173,7 @@ export function WeightedPrefabPathsField(props: WeightedPrefabPathsFieldProps) {
                   className="w-10 px-1 py-0.5 text-[10px] bg-tn-bg border border-tn-border rounded text-right font-mono shrink-0"
                 />
                 {paths.length > 1 && totalWeight > 0 && (
-                  <span className="text-[9px] text-tn-text-muted w-8 text-right shrink-0">
+                  <span className="text-[10px] text-tn-text-muted w-8 text-right shrink-0">
                     {chance >= 10 ? Math.round(chance) : chance.toFixed(1)}%
                   </span>
                 )}

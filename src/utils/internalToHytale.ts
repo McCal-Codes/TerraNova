@@ -15,6 +15,7 @@
  * NodeId rules, etc.) remain in translationMaps.ts.
  */
 
+import { extractFluidInfo } from "./hytaleToInternal";
 import {
   DENSITY_NAMED_TO_ARRAY,
   NODE_ID_PREFIX_RULES,
@@ -30,7 +31,7 @@ import {
 } from "@/utils/nodeEditorMetadata";
 import type { LayoutOffset, ImportLayoutMode } from "@/utils/applyHytaleImportLayout";
 import { prepareBiomeSectionNodesForExport } from "@/utils/sectionExportOffsets";
-import { getSchemaCategory } from "@/schema/schemaLoader";
+import { getSchemaCategory, takesVectorProvider } from "@/schema/schemaLoader";
 import { stripEditorPrefix } from "@/schema/categoryPrefixes";
 import { AssetCategory } from "@/schema/types";
 
@@ -180,6 +181,7 @@ function inferCategory(parentField: string | undefined, type: string, explicitCa
     if (catPrefix === "scanner") return "scanner";
     if (catPrefix === "prop") return "prop";
     if (catPrefix === "propdistribution") return "propdistribution";
+    if (catPrefix === "graphpass") return "graphpass";
     if (catPrefix === "assignment") return "assignment";
     if (catPrefix === "vector") return "vector";
     if (catPrefix === "environment") return "environment";
@@ -434,7 +436,7 @@ function transformColumnLinearFields(asset: Record<string, unknown>): Record<str
     delete result.StepSize;
   }
   // Add defaults for Hytale-specific fields
-  if (!("ResultCap" in result)) result.ResultCap = 0;
+  if (!("ResultCap" in result)) result.ResultCap = 1; // the game stops at this many, so 0 finds nothing
   if (!("TopDownOrder" in result)) result.TopDownOrder = false;
   if (!("RelativeToPosition" in result)) result.RelativeToPosition = false;
   if (!("BaseHeightName" in result)) result.BaseHeightName = "";
@@ -470,6 +472,8 @@ function transformPrefabPropFields(asset: Record<string, unknown>): Record<strin
     delete result.Path;
   }
   if (!("MoldingDirection" in result)) result.MoldingDirection = "NONE";
+  // The game reads these in any case ("None" and "NONE" both appear in its files)
+  result.MoldingDirection = String(result.MoldingDirection).toUpperCase();
   // Sanitize invalid MoldingDirection values — V2 only supports NONE|UP|DOWN|NORTH|SOUTH|EAST|WEST
   const VALID_MOLDING_DIRECTIONS = new Set(["NONE", "UP", "DOWN", "NORTH", "SOUTH", "EAST", "WEST"]);
   if (!VALID_MOLDING_DIRECTIONS.has(result.MoldingDirection as string)) {
@@ -544,6 +548,7 @@ function transformClusterPropFields(
   const result = { ...asset };
   if ("Props" in result && Array.isArray(result.Props)) {
     const props = result.Props as V2Asset[];
+    const weights = Array.isArray(result.Weights) ? result.Weights : [];
     const weightedProps: Record<string, unknown>[] = [];
     for (let i = 0; i < props.length; i++) {
       const childProp = props[i];
@@ -551,28 +556,20 @@ function transformClusterPropFields(
         ? transformNode(childProp, { ...ctx, parentField: "Prop", category: "prop" })
         : childProp;
       weightedProps.push({
-        Weight: 1.0,
+        Weight: weights[i] ?? 1,
         ColumnProp: transformed,
       });
     }
     result.WeightedProps = weightedProps;
     delete result.Props;
+    delete result.Weights;
+  }
+  for (const [key, value] of Object.entries(result)) {
+    if (value && typeof value === "object" && "Type" in value) result[key] = transformField("Cluster", key, value as V2Asset, ctx);
   }
   // Add required defaults
   if (!("Range" in result)) result.Range = 3;
   if (!("Seed" in result)) result.Seed = "A";
-  return result;
-}
-
-function transformPositionOffsetFields(asset: Record<string, unknown>): Record<string, unknown> {
-  const result = { ...asset };
-  const offset = result.Offset as { x: number; y: number; z: number } | undefined;
-  if (offset && typeof offset === "object" && "x" in offset) {
-    result.OffsetX = offset.x;
-    result.OffsetY = offset.y;
-    result.OffsetZ = offset.z;
-    delete result.Offset;
-  }
   return result;
 }
 
@@ -669,17 +666,17 @@ function transformMesh2DPositionFields(asset: Record<string, unknown>): Record<s
     Type: "Mesh",
     Jitter: jitter,
     ScaleX: spacing,
-    ScaleY: spacing,
-    ScaleZ: spacing,
-    Seed: "A",
+    ScaleY: result.ScaleY ?? spacing,
+    ScaleZ: result.ScaleZ ?? spacing,
+    Seed: String(result.Seed ?? "A"),
   };
   if (!("PointsY" in result)) result.PointsY = 0;
-  delete result.Resolution;
-  delete result.Jitter;
+  for (const key of ["Resolution", "Jitter", "ScaleY", "ScaleZ", "Seed"]) delete result[key];
   return result;
 }
 
-function transformCacheFields(asset: Record<string, unknown>): Record<string, unknown> {
+/** The retired single-value cache types become a Cache that holds one value. */
+function transformLegacyCacheFields(asset: Record<string, unknown>): Record<string, unknown> {
   const result = { ...asset };
   if (!("Capacity" in result)) result.Capacity = 1;
   return result;
@@ -708,22 +705,26 @@ function transformDensityBasedFields(
   if ("PositionProvider" in result) {
     result.Positions = result.PositionProvider;
     delete result.PositionProvider;
-  } else {
+  } else if (!("Positions" in result)) {
     // Add default Mesh2D Positions if not present
     result.Positions = { Type: "Mesh2D", Resolution: 8, Jitter: 0.4 };
   }
-  // Threshold → Delimiters array (Hytale uses Delimiters, not flat Threshold)
-  if ("Threshold" in result) {
-    const threshold = result.Threshold as number;
+  // The game filters by ranges. A lone Threshold, from a DensityBased node or an
+  // older graph, becomes one range with no practical upper limit.
+  const ranges = Array.isArray(result.Delimiters)
+    ? (result.Delimiters as Record<string, unknown>[])
+    : [];
+  if (ranges.length > 0) {
+    result.Delimiters = ranges.map((range) => ({
+      $NodeId: generateNodeId("DelimiterFieldFunctionPP"),
+      ...range,
+    }));
+  } else if ("Threshold" in result) {
     result.Delimiters = [
-      {
-        $NodeId: generateNodeId("DelimiterFieldFunctionPP"),
-        Min: threshold,
-        Max: 1000.0,
-      },
+      { $NodeId: generateNodeId("DelimiterFieldFunctionPP"), Min: result.Threshold, Max: 1000.0 },
     ];
-    delete result.Threshold;
   }
+  delete result.Threshold;
   return result;
 }
 
@@ -891,6 +892,14 @@ function collectNamedInputs(
     }
   }
 
+  // Extra inputs the type does not read stay behind the ones it does
+  if (inputs.length > 0 && Array.isArray(remaining.Inputs)) {
+    for (const extra of remaining.Inputs as V2Asset[]) {
+      inputs.push(transformNode(extra, { ...ctx, parentField: "Input", category: "density" }));
+    }
+    delete remaining.Inputs;
+  }
+
   // Filter out empty slots
   const compactInputs = inputs.filter((v) => v !== undefined);
 
@@ -946,6 +955,40 @@ function flattenSumInputs(
 // ---------------------------------------------------------------------------
 
 /**
+ * The game lists a MultiMix's densities and then its selector in `Inputs`, and
+ * each key names its density by place: {Value, DensityIndex}.
+ */
+function transformMultiMixFields(asset: Record<string, unknown>): Record<string, unknown> {
+  const { Densities, Selector, ...result } = asset;
+  const densities = Array.isArray(Densities) ? Densities : [];
+  if (densities.length > 0 || Selector) {
+    // Without a selector the game would take the last density for one; the preview reads 0
+    result.Inputs = [...densities, Selector ?? { Type: "Constant", Value: 0 }];
+  }
+  if (Array.isArray(result.Keys)) {
+    result.Keys = result.Keys.map((key, index) => (typeof key === "number" ? { Value: key, DensityIndex: index } : key));
+  }
+  return result;
+}
+
+/** For a prop added without a range: every value a noise normally gives. */
+const DEFAULT_DENSITY_SELECTOR_RANGE = { MinInclusive: -1, MaxExclusive: 1 };
+
+/** DensitySelector: puts each prop back into its delimiter, next to its range. */
+function transformDensitySelectorFields(asset: Record<string, unknown>, ctx: TransformContext): Record<string, unknown> {
+  const { Props, ...result } = asset;
+  const props = Array.isArray(Props) ? (Props as V2Asset[]) : [];
+  const delimiters = Array.isArray(asset.Delimiters) ? (asset.Delimiters as Record<string, unknown>[]) : [];
+  result.Delimiters = Array.from({ length: Math.max(props.length, delimiters.length) }, (_, i) => ({
+    $NodeId: generateNodeId("Delimiter.DensitySelector.Prop"),
+    Range: DEFAULT_DENSITY_SELECTOR_RANGE,
+    ...delimiters[i],
+    ...(props[i] ? { Prop: transformNode(props[i], { ...ctx, parentField: "Prop", category: "prop" }) } : {}),
+  }));
+  return result;
+}
+
+/**
  * Convert the internal FieldFunction MaterialProvider (with Materials[] and
  * DelimiterRanges[]) back to the Hytale Delimiters format.
  *
@@ -963,9 +1006,10 @@ function transformFieldFunctionMaterialWithDelimiters(
   asset: V2Asset,
   ctx: TransformContext,
 ): Record<string, unknown> {
+  const type = stripEditorPrefix(asset.Type as string);
   const output: Record<string, unknown> = {
-    $NodeId: generateNodeId("FieldFunctionMaterialProvider"),
-    Type: "FieldFunction",
+    $NodeId: generateNodeId(`${type}MaterialProvider`),
+    Type: type,
     Skip: false,
   };
 
@@ -980,7 +1024,7 @@ function transformFieldFunctionMaterialWithDelimiters(
   }
 
   // Build Delimiters from Materials[] + DelimiterRanges[]
-  const materials = asset.Materials as V2Asset[];
+  const materials = (asset.Materials as V2Asset[] | undefined) ?? [];
   const ranges = (asset.DelimiterRanges as Record<string, unknown>[]) ?? [];
   const delimiters: Record<string, unknown>[] = [];
 
@@ -1414,9 +1458,39 @@ function transformDensityConditional(
 // ---------------------------------------------------------------------------
 
 export function transformNode(asset: V2Asset, ctx: TransformContext = {}): Record<string, unknown> {
+  const result = convertNode(asset, ctx);
+  // Off stays off, whatever shape the node is written in.
+  return asset.Skip === true ? { ...result, Skip: true } : result;
+}
+
+/**
+ * Writes one nested asset into `field` of its parent. A constant vector comes out
+ * as a bare point, which a port that takes a vector provider cannot read, so
+ * there it is put back inside a Constant provider.
+ */
+function transformField(parentType: string, field: string, asset: V2Asset, ctx: TransformContext): Record<string, unknown> {
+  const result = transformNode(asset, { parentField: field, reactFlowNodes: ctx.reactFlowNodes });
+  if ("Type" in result || !("X" in result) || !takesVectorProvider(parentType, field)) return result;
+  const { Skip, $Comment, ...point } = result;
+  return {
+    $NodeId: generateNodeId("Constant.VectorProvider"),
+    ...($Comment !== undefined ? { $Comment } : {}),
+    Type: "Constant",
+    Skip: Skip === true,
+    Vector: point,
+    ...(asset.ExportAs ? { ExportAs: asset.ExportAs } : {}),
+  };
+}
+
+function convertNode(asset: V2Asset, ctx: TransformContext): Record<string, unknown> {
   const inspectorComment = readInspectorComment(asset as Record<string, unknown>);
   const internalType = stripEditorPrefix(asset.Type);
-  const category = inferCategory(ctx.parentField, asset.Type, ctx.category);
+  const namedCategory = inferCategory(ctx.parentField, asset.Type, ctx.category);
+  // A graph pass shares the name "Positions" with a prop distribution, whose place
+  // says what it is, and with a framework entry, which holds no position provider.
+  const isGraphPass = internalType === "Positions" && namedCategory !== "propdistribution"
+    && !!asset.Positions && typeof asset.Positions === "object" && "Type" in asset.Positions;
+  const category = isGraphPass ? "graphpass" : namedCategory;
 
   // Vector:Constant → Point3D format (Hytale uses { $NodeId: "Point3D-...", X, Y, Z } without Type)
   // Detect by category prefix OR by value shape (for nodes in fields like Range/Offset
@@ -1446,9 +1520,9 @@ export function transformNode(asset: V2Asset, ctx: TransformContext = {}): Recor
     return transformDensityConditional(asset, ctx);
   }
 
-  // FieldFunction MaterialProvider with Materials[] → Delimiters format
-  if (internalType === "FieldFunction" && category === "material" &&
-      "Materials" in asset && Array.isArray(asset.Materials)) {
+  // FieldFunction MaterialProvider with Materials[] → Delimiters format; TerrainDensity has the same one
+  if ((internalType === "FieldFunction" && category === "material" && Array.isArray(asset.Materials)) ||
+      (internalType === "TerrainDensity" && (Array.isArray(asset.Materials) || Array.isArray(asset.DelimiterRanges)))) {
     return applyInspectorComment(transformFieldFunctionMaterialWithDelimiters(asset, ctx), inspectorComment);
   }
 
@@ -1524,10 +1598,10 @@ export function transformNode(asset: V2Asset, ctx: TransformContext = {}): Recor
   }
 
   // Framework-specific types pass through without $NodeId/Skip injection.
-  // Keep this to unprefixed framework entries so PropDistribution:Positions
-  // still exports as a normal prop-distribution node.
+  // "Positions" is also the name of a prop distribution, which has to be
+  // converted like any other node, so the category decides as well as the name.
   const FRAMEWORK_TYPES = new Set(["Positions", "DecimalConstants", "DensityConstants"]);
-  if (!asset.Type.includes(":") && FRAMEWORK_TYPES.has(hytaleType)) {
+  if (!asset.Type.includes(":") && category !== "propdistribution" && category !== "graphpass" && FRAMEWORK_TYPES.has(hytaleType)) {
     const output: Record<string, unknown> = { Type: hytaleType };
     for (const [key, value] of Object.entries(asset)) {
       if (key === "Type" || key === "_comment") continue;
@@ -1556,6 +1630,13 @@ export function transformNode(asset: V2Asset, ctx: TransformContext = {}): Recor
   // Apply per-type field transformations
   let transformedFields = fields;
 
+  if (internalType === "MultiMix") {
+    transformedFields = transformMultiMixFields(transformedFields);
+  }
+  if (internalType === "DensitySelector") {
+    transformedFields = transformDensitySelectorFields(transformedFields, ctx);
+  }
+
   // Noise types
   if (["SimplexNoise2D", "SimplexNoise3D", "SimplexRidgeNoise2D", "SimplexRidgeNoise3D",
        "CellNoise2D", "CellNoise3D"].includes(hytaleType) ||
@@ -1571,11 +1652,12 @@ export function transformNode(asset: V2Asset, ctx: TransformContext = {}): Recor
   }
 
   // Floor / Ceiling: internal "Floor"/"Ceiling" field → V2 "Limit"
-  if (hytaleType === "Floor" && "Floor" in transformedFields) {
+  // (a Floor pattern's own "Floor" field is another pattern, not a limit)
+  if (hytaleType === "Floor" && category === "density" && "Floor" in transformedFields) {
     transformedFields.Limit = transformedFields.Floor;
     delete transformedFields.Floor;
   }
-  if (hytaleType === "Ceiling" && "Ceiling" in transformedFields) {
+  if (hytaleType === "Ceiling" && category === "density" && "Ceiling" in transformedFields) {
     transformedFields.Limit = transformedFields.Ceiling;
     delete transformedFields.Ceiling;
   }
@@ -1659,9 +1741,9 @@ export function transformNode(asset: V2Asset, ctx: TransformContext = {}): Recor
     delete transformedFields.OverrideZ;
   }
 
-  // Cache
-  if (hytaleType === "Cache") {
-    transformedFields = transformCacheFields(transformedFields);
+  // Cache: a real Cache keeps its own Capacity; only the retired types need one added.
+  if (hytaleType === "Cache" && internalType !== "Cache") {
+    transformedFields = transformLegacyCacheFields(transformedFields);
   }
 
   if (hytaleType === "Exported" && category === "density") {
@@ -1691,11 +1773,6 @@ export function transformNode(asset: V2Asset, ctx: TransformContext = {}): Recor
     transformedFields = transformBoxPropFields(transformedFields);
   }
 
-  // Position Offset
-  if (internalType === "Offset" && category === "position") {
-    transformedFields = transformPositionOffsetFields(transformedFields);
-  }
-
   // Mesh2D position → PointGenerator nesting
   if (internalType === "Mesh2D" && category === "position") {
     transformedFields = transformMesh2DPositionFields(transformedFields);
@@ -1722,11 +1799,11 @@ export function transformNode(asset: V2Asset, ctx: TransformContext = {}): Recor
     transformedFields = transformDensityBasedFields(transformedFields);
   }
 
-  // SimpleHorizontal: Materials[] → Material (V2 uses singular Material port, not array)
-  if (internalType === "SimpleHorizontal" &&
+  // SimpleHorizontal, Striped: Materials[] → Material (V2 uses singular Material port, not array)
+  if ((internalType === "SimpleHorizontal" || internalType === "Striped") &&
       "Materials" in transformedFields && Array.isArray(transformedFields.Materials)) {
     const materials = transformedFields.Materials as unknown[];
-    if (materials.length > 0) {
+    if (materials.length > 0 && !transformedFields.Material) {
       transformedFields.Material = materials[0];
     }
     delete transformedFields.Materials;
@@ -1752,8 +1829,25 @@ export function transformNode(asset: V2Asset, ctx: TransformContext = {}): Recor
         rtObj.Curve = transformedFields.Curve;
         delete transformedFields.Curve;
       }
+      if (rtType === "CellValue") {
+        if ("ReturnDensity" in transformedFields) rtObj.Density = transformedFields.ReturnDensity;
+        if ("ReturnDefaultValue" in transformedFields) rtObj.DefaultValue = transformedFields.ReturnDefaultValue;
+      }
+      // Return type settings carried through an import unchanged (see hytaleToInternal).
+      if (typeof transformedFields.ReturnTypeData === "string") {
+        try {
+          const kept = JSON.parse(transformedFields.ReturnTypeData) as Record<string, unknown>;
+          if (kept.Type === rtType) Object.assign(rtObj, kept);
+        } catch {
+          // not ours to restore
+        }
+      }
       transformedFields.ReturnType = rtObj;
     }
+    // Editor-only fields: their content belongs inside ReturnType, never beside it.
+    delete transformedFields.ReturnDensity;
+    delete transformedFields.ReturnDefaultValue;
+    delete transformedFields.ReturnTypeData;
   }
 
   // SimplexRidgeNoise2D/3D → Abs(SimplexNoise2D/3D) compound node
@@ -1857,7 +1951,7 @@ export function transformNode(asset: V2Asset, ctx: TransformContext = {}): Recor
     }
 
     // Plain {x,y,z} vector fields → Point3D format
-    if ((key === "NewYAxis" || key === "Vector" || key === "Axis") && value && typeof value === "object" && !Array.isArray(value) &&
+    if ((key === "NewYAxis" || key === "Vector" || key === "Axis" || key === "Offset") && value && typeof value === "object" && !Array.isArray(value) &&
         "x" in (value as Record<string, unknown>) && !("Type" in (value as Record<string, unknown>))) {
       const vec = value as { x: number; y: number; z: number };
       output[key] = {
@@ -1874,7 +1968,7 @@ export function transformNode(asset: V2Asset, ctx: TransformContext = {}): Recor
       value && typeof value === "object" && !Array.isArray(value) &&
       "Type" in (value as Record<string, unknown>)
     ) {
-      output[key] = transformNode(value as V2Asset, { parentField: key, reactFlowNodes: ctx.reactFlowNodes });
+      output[key] = transformField(hytaleType, key, value as V2Asset, ctx);
       continue;
     }
 
@@ -1885,7 +1979,7 @@ export function transformNode(asset: V2Asset, ctx: TransformContext = {}): Recor
       "Type" in value[0]
     ) {
       output[key] = value.map((item) =>
-        transformNode(item as V2Asset, { parentField: key, reactFlowNodes: ctx.reactFlowNodes }),
+        transformField(hytaleType, key, item as V2Asset, ctx),
       );
       continue;
     }
@@ -1905,7 +1999,8 @@ export function transformNode(asset: V2Asset, ctx: TransformContext = {}): Recor
           $NodeId: (d.$NodeId as string | undefined) ?? generateNodeId("Delimiter.DensityDelimited.TintProvider"),
           Tint: {
             ...tint,
-            Type: "Constant",
+            // A band can hold another provider; only one without a type is a plain color.
+            Type: typeof tint.Type === "string" ? stripEditorPrefix(tint.Type) : "Constant",
             $NodeId: (tint.$NodeId as string | undefined) ?? generateNodeId("Constant.TintProvider"),
           },
           Range: {
@@ -1945,6 +2040,17 @@ export function internalToHytale(
 }
 
 /**
+ * Whether a material provider already decides by itself what solid and empty
+ * space are made of: a Solidity, or a Queue that has one. Putting it inside
+ * another Solidity would leave its own empty branch (water, caves) unreachable.
+ */
+function handlesSolidity(provider: Record<string, unknown>): boolean {
+  if (provider.Type === "Solidity") return true;
+  return provider.Type === "Queue" && Array.isArray(provider.Queue)
+    && (provider.Queue as Record<string, unknown>[]).some((entry) => entry && handlesSolidity(entry));
+}
+
+/**
  * Transform a full biome wrapper (non-typed) for Hytale export.
  * Processes all typed subtrees within the wrapper.
  */
@@ -1979,8 +2085,14 @@ export function internalToHytaleBiome(
       const fluidLevel = wrapper.FluidLevel as number | undefined;
       const fluidMaterial = wrapper.FluidMaterial as string | undefined;
       const originalEmpty = wrapper._originalEmptyBranch as Record<string, unknown> | undefined;
+      if (!originalEmpty && fluidLevel == null && handlesSolidity(transformed)) {
+        output[key] = transformed;
+        continue;
+      }
+      const originalFluid = originalEmpty ? extractFluidInfo(originalEmpty) : null;
+      const fluidChanged = originalFluid?.level !== fluidLevel || originalFluid?.material !== fluidMaterial;
       let emptyBranch: Record<string, unknown>;
-      if (fluidLevel != null && fluidMaterial) {
+      if (fluidLevel != null && fluidMaterial && (!originalEmpty || fluidChanged)) {
         emptyBranch = {
           $NodeId: generateNodeId("SimpleHorizontalMaterialProvider"),
           Type: "SimpleHorizontal",

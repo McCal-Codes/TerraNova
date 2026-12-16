@@ -57,6 +57,16 @@ export type DensityType =
   | "Min"
   | "Max"
   | "AverageFunction"
+  // True/false
+  | "LessOrEqual"
+  | "LessThan"
+  | "GreaterOrEqual"
+  | "GreaterThan"
+  | "Equal"
+  | "Comparator"
+  | "Selector"
+  | "Nor"
+  | "Xor"
   // Sampling / transforms
   | "Cache"
   | "Wrap"
@@ -84,6 +94,7 @@ export type DensityType =
   // Additional math
   | "AmplitudeConstant"
   | "Pow"
+  | "Trig"
   | "Floor"
   | "Ceiling"
   // Position overrides & sampling

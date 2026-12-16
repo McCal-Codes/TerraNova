@@ -10,9 +10,10 @@ import type {
   BiomeSectionsSliceState,
   BiomeSectionData,
   SectionHistoryEntry,
+  PropMeta,
 } from "./types";
 
-type PropSectionBundle = { section: BiomeSectionData; meta: { Runtime: number; Skip: boolean } };
+type PropSectionBundle = { section: BiomeSectionData; meta: PropMeta };
 
 function collectOrderedPropSections(
   sections: Record<string, BiomeSectionData>,

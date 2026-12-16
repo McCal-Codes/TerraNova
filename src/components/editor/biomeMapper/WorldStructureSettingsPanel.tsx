@@ -2,17 +2,9 @@ import { useCallback, useMemo } from "react";
 import { useEditorStore } from "@/stores/editorStore";
 import { useProjectStore } from "@/stores/projectStore";
 import { SliderField } from "@/components/properties/SliderField";
-import { parseContentFieldsFromWorldStructure } from "@/utils/terrainPreviewLevel";
+import { parseContentFieldsFromWorldStructure, withBaseHeights } from "@/utils/terrainPreviewLevel";
 
 const CONTENT_FIELD_NAMES = ["Base", "Water", "Bedrock"] as const;
-
-function buildContentFields(values: Record<string, number>): unknown[] {
-  return CONTENT_FIELD_NAMES.filter((name) => Number.isFinite(values[name])).map((name) => ({
-    Type: "BaseHeight",
-    Name: name,
-    Y: values[name],
-  }));
-}
 
 function spawnSummary(spawn: unknown): string {
   if (!spawn || typeof spawn !== "object") return "Not configured";
@@ -42,16 +34,13 @@ export function WorldStructureSettingsPanel() {
   const updateContentField = useCallback(
     (name: string, value: number) => {
       if (!originalWrapper) return;
-      const nextValues = { ...contentFields, [name]: value };
-      const next = {
-        ...originalWrapper,
-        ContentFields: buildContentFields(nextValues),
-      };
-      setOriginalWrapper(next);
+      // Written where the game reads it (Framework DecimalConstants), which is
+      // also what the sliders read back.
+      setOriginalWrapper(withBaseHeights(originalWrapper, { [name]: value }));
       setDirty(true);
-      commitState(`Edit ContentFields.${name}`);
+      commitState(`Edit base height ${name}`);
     },
-    [originalWrapper, contentFields, setOriginalWrapper, setDirty, commitState],
+    [originalWrapper, setOriginalWrapper, setDirty, commitState],
   );
 
   if (!originalWrapper) return null;

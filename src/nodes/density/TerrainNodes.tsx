@@ -1,6 +1,7 @@
 import { memo } from "react";
 import { BaseNode, type TypedNodeProps } from "@/nodes/shared/BaseNode";
 import { AssetCategory } from "@/schema/types";
+import { getHandles } from "@/nodes/handleRegistry";
 import { densityInput, densityOutput, curveInput, vectorInput, positionInput } from "@/nodes/shared/handles";
 import { safeDisplay } from "@/nodes/shared/displayUtils";
 import { SchemaFields } from "@/nodes/shared/SchemaFields";
@@ -12,7 +13,7 @@ const DISTANCE_HANDLES = [curveInput("Curve", "Curve"), densityOutput()];
 const YSAMPLED_HANDLES = [densityInput("Input", "Input"), densityInput("YProvider", "Y Provider"), densityOutput()];
 const GRADIENT_WARP_HANDLES = [densityInput("Input", "Input"), densityInput("WarpSource", "Warp Source"), densityOutput()];
 const VECTOR_WARP_HANDLES = [densityInput("Input", "Input"), densityInput("Magnitude", "Magnitude"), vectorInput("WarpVector", "Warp Vector"), densityOutput()];
-const POSITIONS_CELL_NOISE_HANDLES = [positionInput("Positions", "Positions"), curveInput("ReturnCurve", "Return Curve"), densityOutput()];
+const POSITIONS_CELL_NOISE_HANDLES = getHandles("PositionsCellNoise");
 const POSITIONS_3D_HANDLES = [positionInput("Positions", "Positions"), curveInput("DistanceCurve", "Distance Curve"), densityOutput()];
 const POSITIONS_PINCH_HANDLES = [densityInput("Input", "Density"), positionInput("Positions", "Positions"), curveInput("PinchCurve", "Pinch Curve"), densityOutput()];
 const POSITIONS_TWIST_HANDLES = [densityInput("Input", "Density"), positionInput("Positions", "Positions"), curveInput("TwistCurve", "Twist Curve"), vectorInput("TwistAxis", "Twist Axis"), densityOutput()];
@@ -226,8 +227,9 @@ export const DistanceNode = memo(function DistanceNode(props: TypedNodeProps) {
 
 export const GradientNode = memo(function GradientNode(props: TypedNodeProps) {
   const data = props.data;
+  const handles = useCompoundHandles(props.id, "Gradient");
   return (
-    <BaseNode {...props} category={AssetCategory.Density} handles={INPUT_OUTPUT_HANDLES}>
+    <BaseNode {...props} category={AssetCategory.Density} handles={handles}>
       <SchemaFields typeKey="Gradient" fields={data.fields} />
     </BaseNode>
   );
@@ -312,8 +314,9 @@ export const CellWallDistanceNode = memo(function CellWallDistanceNode(props: Ty
 });
 
 export const PipelineNode = memo(function PipelineNode(props: TypedNodeProps) {
+  const handles = useCompoundHandles(props.id, "Pipeline");
   return (
-    <BaseNode {...props} category={AssetCategory.Density} handles={INPUT_OUTPUT_HANDLES}>
+    <BaseNode {...props} category={AssetCategory.Density} handles={handles}>
       <div className="text-tn-text-muted text-center py-1">Pipeline</div>
     </BaseNode>
   );

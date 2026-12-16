@@ -157,6 +157,8 @@ export function NodeThumbnail({ nodeId }: NodeThumbnailProps) {
 
   return (
     <canvas
+      role="img"
+      aria-label="Node output thumbnail"
       ref={canvasRef}
       width={DISPLAY}
       height={DISPLAY}

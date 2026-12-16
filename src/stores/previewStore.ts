@@ -153,6 +153,8 @@ interface PreviewState {
   showMaterialColors: boolean;
   showVoxelWireframe: boolean;
   showMaterialLegend: boolean;
+  /** Carve an approximate cave network for Graph nodes (right scale and depth, not the game's layout). */
+  approximateCaves: boolean;
   voxelMaterials: Uint8Array | null;
   voxelPalette: Array<{ name: string; color: string }>;
   /** Material names hidden from voxel mesh (legend toggles). */
@@ -267,6 +269,12 @@ interface PreviewState {
   compareLoadingA: boolean;
   compareLoadingB: boolean;
   linkCameras3D: boolean;
+  /** Compare panes share one color scale, so equal values get equal colors. */
+  compareSharedScale: boolean;
+  /** Whether the settings inspector is open in split view. Starts closed: split is short on room. */
+  inspectorOpenSplit: boolean;
+  /** Whether the settings inspector is open when the preview has the whole panel. */
+  inspectorOpenFull: boolean;
 
   splitDirection: SplitDirection;
 
@@ -333,6 +341,7 @@ interface PreviewState {
   setShowMaterialColors: (show: boolean) => void;
   setShowVoxelWireframe: (show: boolean) => void;
   setShowMaterialLegend: (show: boolean) => void;
+  setApproximateCaves: (on: boolean) => void;
   setVoxelMaterials: (materials: Uint8Array | null, palette: Array<{ name: string; color: string }>) => void;
   setVoxelMeshData: (data: VoxelMeshData[] | null) => void;
   toggleVoxelMaterialVisibility: (name: string) => void;
@@ -400,6 +409,8 @@ interface PreviewState {
   setCompareLoadingA: (loading: boolean) => void;
   setCompareLoadingB: (loading: boolean) => void;
   setLinkCameras3D: (link: boolean) => void;
+  setCompareSharedScale: (enabled: boolean) => void;
+  setInspectorOpen: (layout: "split" | "full", open: boolean) => void;
 
   setSplitDirection: (dir: SplitDirection) => void;
 
@@ -447,6 +458,7 @@ const PERSIST_MAP: Record<string, string> = {
   showMaterialColors: "tn-showMaterialColors",
   showVoxelWireframe: "tn-showVoxelWireframe",
   showMaterialLegend: "tn-showMaterialLegend",
+  approximateCaves: "tn-approximateCaves",
   showSSAO: "tn-showSSAO",
   showEdgeOutline: "tn-showEdgeOutline",
   showHillShade: "tn-showHillShade",
@@ -480,6 +492,9 @@ const PERSIST_MAP: Record<string, string> = {
   compareModeA: "tn-compareModeA",
   compareModeB: "tn-compareModeB",
   linkCameras3D: "tn-linkCameras3D",
+  compareSharedScale: "tn-compareSharedScale",
+  inspectorOpenSplit: "tn-inspectorOpenSplit",
+  inspectorOpenFull: "tn-inspectorOpenFull",
   splitDirection: "tn-splitDirection",
   propPreviewMode: "tn-propPreviewMode",
   atmosphereSettings: "tn-atmosphereSettings",
@@ -565,6 +580,7 @@ function hydratePersistedState() {
     showMaterialColors: getStoredBool("tn-showMaterialColors", true),
     showVoxelWireframe: getStoredBool("tn-showVoxelWireframe", false),
     showMaterialLegend: getStoredBool("tn-showMaterialLegend", true),
+    approximateCaves: getStoredBool("tn-approximateCaves", true),
     showSSAO: getStoredBool("tn-showSSAO", false),
     showEdgeOutline: getStoredBool("tn-showEdgeOutline", false),
     showHillShade: getStoredBool("tn-showHillShade", true),
@@ -598,6 +614,9 @@ function hydratePersistedState() {
     compareModeA: (getStored("tn-compareModeA") as PreviewMode | null) ?? "2d",
     compareModeB: (getStored("tn-compareModeB") as PreviewMode | null) ?? "2d",
     linkCameras3D: getStoredBool("tn-linkCameras3D", true),
+    compareSharedScale: getStoredBool("tn-compareSharedScale", true),
+    inspectorOpenSplit: getStoredBool("tn-inspectorOpenSplit", false),
+    inspectorOpenFull: getStoredBool("tn-inspectorOpenFull", true),
     splitDirection: (getStored("tn-splitDirection") as SplitDirection | null) ?? "horizontal",
     propPreviewMode: (() => {
       const v = getStored("tn-propPreviewMode");
@@ -865,6 +884,7 @@ export const usePreviewStore = create<PreviewState>((originalSet) => {
     setShowMaterialColors: (showMaterialColors) => persistedSet({ showMaterialColors }),
     setShowVoxelWireframe: (showVoxelWireframe) => persistedSet({ showVoxelWireframe }),
     setShowMaterialLegend: (showMaterialLegend) => persistedSet({ showMaterialLegend }),
+    setApproximateCaves: (approximateCaves) => persistedSet({ approximateCaves }),
     setShowSSAO: (showSSAO) => persistedSet({ showSSAO }),
     setShowEdgeOutline: (showEdgeOutline) => persistedSet({ showEdgeOutline }),
     setShowHillShade: (showHillShade) => persistedSet({ showHillShade }),
@@ -974,6 +994,9 @@ export const usePreviewStore = create<PreviewState>((originalSet) => {
     setCompareModeA: (compareModeA) => persistedSet({ compareModeA }),
     setCompareModeB: (compareModeB) => persistedSet({ compareModeB }),
     setLinkCameras3D: (linkCameras3D) => persistedSet({ linkCameras3D }),
+    setCompareSharedScale: (compareSharedScale) => persistedSet({ compareSharedScale }),
+    setInspectorOpen: (layout, open) =>
+      persistedSet(layout === "split" ? { inspectorOpenSplit: open } : { inspectorOpenFull: open }),
 
     setSplitDirection: (splitDirection) => persistedSet({ splitDirection }),
 

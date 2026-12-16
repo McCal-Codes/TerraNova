@@ -2,6 +2,7 @@ import {
   readColumnBlockSolid,
   type ColumnBlockEntry,
 } from "./weightedAssignmentSummary";
+import { plainMaterialName } from "./plainMaterial";
 
 export interface ColumnLinearScannerFields {
   MinY?: number;
@@ -43,10 +44,10 @@ export function writePropColumnBlocks(
   blocks: ColumnBlockEntry[],
 ): Record<string, unknown> {
   const next: Record<string, unknown> = { ...prop, Type: "Column" };
-  if (blocks.length === 1) {
+  const solid = blocks.length === 1 ? plainMaterialName(blocks[0].Material) : undefined;
+  if (solid !== undefined) {
     const block = blocks[0];
     const y = typeof block.Y === "number" ? block.Y : 0;
-    const solid = readColumnBlockSolid(block);
     next.Height = y;
     next.Material = solid;
     delete next.ColumnBlocks;

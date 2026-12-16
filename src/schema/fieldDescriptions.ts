@@ -427,6 +427,8 @@ export const FIELD_DESCRIPTIONS: Record<string, Record<string, string | FieldDes
   Mesh2D: {
     Resolution: "Grid spacing in blocks between adjacent positions. Lower values create denser grids.",
     Jitter: "Random offset applied to each grid point (0 = perfect grid, 1 = up to one cell of random displacement).",
+    PointsY: "World height, in blocks, that every position is placed at.",
+    Seed: "Text that decides the random offsets. Two meshes with the same seed get the same pattern.",
   },
   Mesh3D: {
     Resolution: "Grid spacing in blocks between adjacent positions in all 3 axes.",
@@ -435,6 +437,9 @@ export const FIELD_DESCRIPTIONS: Record<string, Record<string, string | FieldDes
   FieldFunction: {
     Threshold: "Minimum density value required to keep a position. Positions with density below this are discarded.",
     Delimiters: "Noise bands — each maps a Min/Max field range to props placed when the noise value falls in that band.",
+  },
+  "Position:FieldFunction": {
+    Delimiters: "Keeps a position when its field value falls in any of these ranges. Min is included, Max is not.",
   },
   Occurrence: {
     Seed: "Random seed for deterministic position filtering.",

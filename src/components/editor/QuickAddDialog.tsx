@@ -5,13 +5,14 @@ import { SNIPPET_CATALOG, placeSnippet, type SnippetDefinition } from "@/schema/
 import { WORLDGEN_REFERENCE_BLOCKS } from "@/schema/worldgenReferenceBlocks";
 import { AssetCategory, CATEGORY_COLORS } from "@/schema/types";
 import { findHandleDef, getHandles } from "@/nodes/handleRegistry";
-import type { HandleDef } from "@/nodes/shared/handles";
+import { acceptsNodeType, type HandleDef } from "@/nodes/shared/handles";
 import { BlockIcon } from "@/components/properties/BlockIcon";
 import { useEditorStore } from "@/stores/editorStore";
 import { useToastStore } from "@/stores/toastStore";
 import { useProjectStore } from "@/stores/projectStore";
+import { useSettingsStore } from "@/stores/settingsStore";
 import { useLanguage } from "@/languages/useLanguage";
-import { isPaletteTypeKeyVisible } from "@/nodes/shared/legacyTypes";
+import { canCreateWorldgenNode } from "@/nodes/shared/legacyTypes";
 import { entryMatchesSearch } from "@/utils/nodeTypeSearch";
 import { resolveNodeTypeKey } from "@/utils/nodeTypeKeys";
 import connectionsData from "@/data/connections.json";
@@ -92,6 +93,7 @@ export function findCompatibleHandleForPendingConnection(
 
   return handles.find((handle) => {
     if (handle.type !== (needsTarget ? "target" : "source")) return false;
+    if (!(needsTarget ? acceptsNodeType(handle, pendingConnection.nodeType) : acceptsNodeType(pendingHandle, typeKey))) return false;
     return needsTarget
       ? canConnectHandleCategories(pendingHandle.category, handle.category)
       : canConnectHandleCategories(handle.category, pendingHandle.category);
@@ -181,6 +183,7 @@ export function QuickAddDialog({ open, position, pendingConnection, onClose }: Q
   const listRef = useRef<HTMLDivElement>(null);
   const reactFlow = useReactFlow();
   const { isTypeVisible, getTypeDisplayName, matchesSearch } = useLanguage();
+  const channel = useSettingsStore((s) => s.hytaleAssetSourceChannel);
 
   // Reset state when opening
   useEffect(() => {
@@ -200,8 +203,7 @@ export function QuickAddDialog({ open, position, pendingConnection, onClose }: Q
   const filteredNodeEntries = useMemo(() => {
     let entries = ALL_DEFAULTS.filter((e) => isTypeVisible(e.type));
 
-    // Filter out legacy and non-canonical aliases for new-node creation.
-    entries = entries.filter((e) => isPaletteTypeKeyVisible(resolveNodeTypeKey(e)));
+    entries = entries.filter((e) => canCreateWorldgenNode(resolveNodeTypeKey(e), channel));
 
     // Connection-aware filtering: only show types that have a compatible handle
     if (pendingConnection) {
@@ -216,21 +218,24 @@ export function QuickAddDialog({ open, position, pendingConnection, onClose }: Q
     }
 
     return entries.slice(0, 50); // Limit visible results
-  }, [search, pendingConnection, isTypeVisible, matchesSearch]);
+  }, [search, pendingConnection, isTypeVisible, matchesSearch, channel]);
 
   // Filter snippet entries
   const filteredSnippets = useMemo(() => {
     // Don't show snippets when connection-aware filtering is active
     if (pendingConnection) return [];
-    if (!search) return QUICK_ADD_SNIPPETS;
+    const compatibleSnippets = QUICK_ADD_SNIPPETS.filter((snippet) =>
+      snippet.nodes.every((node) => canCreateWorldgenNode(node.type, channel)),
+    );
+    if (!search) return compatibleSnippets;
     const q = search.trim().toLowerCase();
-    return QUICK_ADD_SNIPPETS.filter((s) => (
+    return compatibleSnippets.filter((s) => (
       s.name.toLowerCase().includes(q)
       || s.description.toLowerCase().includes(q)
       || s.category.toLowerCase().includes(q)
       || (s.tags?.some((tag) => tag.toLowerCase().includes(q)) ?? false)
     ));
-  }, [search, pendingConnection]);
+  }, [search, pendingConnection, channel]);
 
   // Recent nodes (shown when search is empty)
   const recentEntries = useMemo(() => {
@@ -238,12 +243,12 @@ export function QuickAddDialog({ open, position, pendingConnection, onClose }: Q
     const recentKeys = getRecentTypes();
     return recentKeys
       .map((key) => {
-        if (!isPaletteTypeKeyVisible(key)) return null;
+        if (!canCreateWorldgenNode(key, channel)) return null;
         const entry = ALL_DEFAULTS.find((e) => resolveNodeTypeKey(e) === key);
         return entry ?? null;
       })
       .filter(Boolean) as CategoryDefaultsEntry[];
-  }, [search]);
+  }, [search, channel]);
 
   // Build unified display list: Recent -> Snippets -> All Nodes.
   // Recents are hidden for wire-drop quick-add so stale entries cannot bypass compatibility filtering.

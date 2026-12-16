@@ -1,9 +1,10 @@
+import { nextViewMode } from "@/utils/viewModeCycle";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useMemo, useState, useRef, type ReactNode } from "react";
 import { useReactFlow } from "@xyflow/react";
 import { useTauriIO } from "@/hooks/useTauriIO";
 import { useEditorStore } from "@/stores/editorStore";
-import { usePreviewStore, type ViewMode } from "@/stores/previewStore";
+import { usePreviewStore } from "@/stores/previewStore";
 import { useBridgeStore } from "@/stores/bridgeStore";
 import { useUIStore } from "@/stores/uiStore";
 import { useSettingsStore } from "@/stores/settingsStore";
@@ -338,8 +339,7 @@ export function ProjectTitleBar({
             label="Cycle View Mode"
             onClick={() => {
               const { viewMode, setViewMode } = usePreviewStore.getState();
-              const cycle: ViewMode[] = ["graph", "preview", "split"];
-              setViewMode(cycle[(cycle.indexOf(viewMode) + 1) % cycle.length]);
+              setViewMode(nextViewMode(viewMode));
             }}
             shortcut={resolveKeybinding("cycleViewMode")}
           />

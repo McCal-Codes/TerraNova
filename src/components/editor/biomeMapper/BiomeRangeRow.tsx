@@ -7,9 +7,22 @@ import {
   estimateCoveragePercent,
 } from "@/utils/biomeRangeDomain";
 import { BiomeNamePicker } from "./BiomeNamePicker";
+import { BiomeMark } from "./BiomeMark";
 import { BiomeRangeMiniBar } from "./BiomeRangeMiniBar";
 
-export const BIOME_RANGE_ROW_H = 28;
+export const BIOME_RANGE_ROW_H = 32;
+
+/** Column sizes shared by the rows and their header, so both resize together. */
+export const biomeRangeColumns = {
+  row: "flex items-center gap-1.5 px-3",
+  mark: "flex w-6 shrink-0 justify-center",
+  swatch: "h-2.5 w-2.5 shrink-0",
+  name: "min-w-0 flex-[2_1_7rem] max-w-64",
+  bar: "min-w-0 flex-[3_1_5rem]",
+  limit: "w-14 shrink-0",
+  band: "w-10 shrink-0",
+  remove: "w-6 shrink-0",
+} as const;
 
 export function BiomeRangeRow({
   range,
@@ -17,6 +30,9 @@ export function BiomeRangeRow({
   isSelected,
   projectBiomes,
   compact = false,
+  mark,
+  isHighlighted = false,
+  onHighlight,
   onSelect,
   onRename,
   onUpdateMin,
@@ -33,6 +49,10 @@ export function BiomeRangeRow({
   isSelected: boolean;
   projectBiomes: ProjectBiomeEntry[];
   compact?: boolean;
+  /** The number this biome carries on the selector map, when the map shows numbers or names. */
+  mark?: string;
+  isHighlighted?: boolean;
+  onHighlight?: (on: boolean) => void;
   onSelect: () => void;
   onRename: (name: string) => void;
   onUpdateMin: (v: number) => void;
@@ -49,15 +69,18 @@ export function BiomeRangeRow({
 
   return (
     <div
-      className={`flex items-center gap-1 px-3 border-b border-white/[0.03] cursor-pointer transition-colors ${
-        isSelected ? "bg-tn-accent/[0.08]" : "hover:bg-tn-surface"
+      className={`${biomeRangeColumns.row} border-b border-white/[0.03] cursor-pointer transition-colors ${
+        isSelected ? "bg-tn-accent/[0.08]" : isHighlighted ? "bg-white/5" : "hover:bg-white/5"
       }`}
       style={{ height: BIOME_RANGE_ROW_H }}
       onClick={onSelect}
+      onPointerEnter={onHighlight && (() => onHighlight(true))}
+      onPointerLeave={onHighlight && (() => onHighlight(false))}
     >
-      <div className="w-2.5 h-2.5 rounded-[3px] shrink-0" style={{ backgroundColor: color }} />
+      {mark && <div className={biomeRangeColumns.mark}><BiomeMark text={mark} /></div>}
+      <div className={`${biomeRangeColumns.swatch} rounded-[3px]`} style={{ backgroundColor: color }} />
 
-      <div className={compact ? "w-[140px] shrink-0 min-w-0" : "w-[120px] shrink-0 min-w-0"}>
+      <div className={biomeRangeColumns.name}>
         <BiomeNamePicker
           rowIndex={index}
           value={range.Biome}
@@ -68,7 +91,7 @@ export function BiomeRangeRow({
         />
       </div>
 
-      <div className="flex-1 h-3.5 min-w-0">
+      <div className={`${biomeRangeColumns.bar} h-4`}>
         <BiomeRangeMiniBar
           min={range.Min}
           max={range.Max}
@@ -84,6 +107,7 @@ export function BiomeRangeRow({
         <>
           <input
             type="number"
+            aria-label={`${range.Biome} minimum`}
             step={0.01}
             value={range.Min.toFixed(2)}
             onChange={(e) => {
@@ -92,11 +116,12 @@ export function BiomeRangeRow({
             }}
             onBlur={onCommitEdit}
             onClick={(e) => e.stopPropagation()}
-            className="w-12 shrink-0 h-5 px-0.5 text-[10px] text-right bg-transparent border border-transparent hover:border-tn-border focus:border-tn-accent/50 rounded text-tn-text-muted focus:text-tn-text tabular-nums focus:outline-none"
+            className="w-14 shrink-0 h-6 px-0.5 text-[11px] text-right bg-transparent border border-transparent hover:border-tn-border focus:border-tn-accent/50 rounded text-tn-text-muted focus:text-tn-text tabular-nums focus:outline-none"
           />
 
           <input
             type="number"
+            aria-label={`${range.Biome} maximum`}
             step={0.01}
             value={range.Max.toFixed(2)}
             onChange={(e) => {
@@ -105,10 +130,14 @@ export function BiomeRangeRow({
             }}
             onBlur={onCommitEdit}
             onClick={(e) => e.stopPropagation()}
-            className="w-12 shrink-0 h-5 px-0.5 text-[10px] text-right bg-transparent border border-transparent hover:border-tn-border focus:border-tn-accent/50 rounded text-tn-text-muted focus:text-tn-text tabular-nums focus:outline-none"
+            className="w-14 shrink-0 h-6 px-0.5 text-[11px] text-right bg-transparent border border-transparent hover:border-tn-border focus:border-tn-accent/50 rounded text-tn-text-muted focus:text-tn-text tabular-nums focus:outline-none"
           />
 
-          <span className="w-10 shrink-0 text-[9px] text-tn-text-muted/60 text-right tabular-nums">
+          <span
+            className={`${biomeRangeColumns.band} text-right text-[11px] tabular-nums text-tn-text-muted`}
+            title="Band width: this range's share of the selector axis. The map legend shows how much of the sampled map it covers."
+          >
+            <span className="sr-only">Band width </span>
             {coverage.toFixed(0)}%
           </span>
         </>
@@ -116,7 +145,8 @@ export function BiomeRangeRow({
 
       <button
         type="button"
-        className="w-5 shrink-0 h-5 flex items-center justify-center text-[10px] text-tn-text-muted/40 hover:text-red-400 transition-colors rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-tn-accent"
+        aria-label={`Remove ${range.Biome || "biome"}`}
+        className="w-6 shrink-0 h-6 flex items-center justify-center text-sm text-tn-text-muted/60 hover:text-red-400 transition-colors rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-tn-accent"
         onClick={(e) => {
           e.stopPropagation();
           onRemove();

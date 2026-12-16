@@ -91,7 +91,7 @@ export function evaluateVectorProvider(
 
     case "DensityGradient": {
       // Compute the gradient of a connected density function via finite differences
-      const densityNodeId = inputs.get("DensityFunction") ?? inputs.get("Input");
+      const densityNodeId = inputs.get("Density") ?? inputs.get("Input");
       if (!densityNodeId) return { x: 0, y: 1, z: 0 };
 
       const eps = 0.01;
@@ -111,7 +111,7 @@ export function evaluateVectorProvider(
     case "Exported":
     case "Imported": {
       // Passthrough: follow the connected vector input
-      const srcId = inputs.get("VectorProvider") ?? inputs.get("Input");
+      const srcId = inputs.get(type === "Cache" ? "Vector" : "VectorProvider");
       if (!srcId) return ZERO_VEC3;
       return evaluateVectorProvider(srcId, x, y, z, nodeById, inputEdges, densityEvaluate);
     }

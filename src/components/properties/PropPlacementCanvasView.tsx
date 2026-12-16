@@ -195,6 +195,8 @@ export function PropPlacementCanvasView({
         }
       >
         <canvas
+          role="img"
+          aria-label="Prop placement preview"
           ref={canvasRef}
           style={{
             width: canvasSize,

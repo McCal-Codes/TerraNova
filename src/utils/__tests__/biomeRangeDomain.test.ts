@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   applyDragDelta,
+  biomeRangePct,
   closeLargestGap,
   estimateCoveragePercent,
   normalizeRanges,
@@ -93,6 +94,33 @@ describe("biomeRangeDomain", () => {
     const moved = applyDragDelta({ Min: -0.5, Max: 0.5 }, "move", 2);
     expect(moved.Min).toBeLessThanOrEqual(0.5);
     expect(moved.Max - moved.Min).toBeCloseTo(1);
+  });
+
+  it("applyDragDelta keeps limits past the axis until they are dragged inward", () => {
+    const wide = { Min: -2, Max: -0.75 };
+    expect(applyDragDelta(wide, "move", 0)).toEqual(wide);
+    expect(applyDragDelta(wide, "min", -0.1)).toEqual(wide);
+    expect(applyDragDelta(wide, "max", 0.25)).toEqual({ Min: -2, Max: -0.5 });
+    expect(applyDragDelta(wide, "min", 0.1).Min).toBeCloseTo(-0.9);
+    expect(applyDragDelta({ Min: 0.15, Max: 2 }, "max", 0.1)).toEqual({ Min: 0.15, Max: 2 });
+    expect(applyDragDelta({ Min: 0.15, Max: 2 }, "max", -0.1).Max).toBeCloseTo(0.9);
+    expect(applyDragDelta({ Min: -0.5, Max: 0.5 }, "min", -3).Min).toBe(-1);
+  });
+
+  it("closeLargestGap leaves the outer limits alone", () => {
+    expect(closeLargestGap([
+      { Biome: "B", Min: 0.5, Max: 2 },
+      { Biome: "A", Min: -2, Max: -0.5 },
+    ])).toEqual([
+      { Biome: "A", Min: -2, Max: 0 },
+      { Biome: "B", Min: 0, Max: 2 },
+    ]);
+  });
+
+  it("draws limits past the axis at its ends", () => {
+    expect(biomeRangePct(-2)).toBe(0);
+    expect(biomeRangePct(2)).toBe(100);
+    expect(estimateCoveragePercent({ Min: -2, Max: 0 })).toBeCloseTo(50);
   });
 
   it("closeLargestGap merges adjacent ranges", () => {

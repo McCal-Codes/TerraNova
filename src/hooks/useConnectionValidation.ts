@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import type { Edge, Connection } from "@xyflow/react";
 import { findHandleDef } from "@/nodes/handleRegistry";
+import { acceptsNodeType } from "@/nodes/shared/handles";
 import { useEditorStore } from "@/stores/editorStore";
 import connectionsData from "@/data/connections.json";
 
@@ -52,7 +53,9 @@ export function useConnectionValidation() {
         // If either handle isn't in the registry, allow (unknown/dynamic handles)
         if (!sourceDef || !targetDef) return true;
 
-        // Same-category: always valid
+        if (!acceptsNodeType(targetDef, sourceType)) return false;
+
+        // Same-category: valid
         if (sourceDef.category === targetDef.category) return true;
 
         // Cross-category: check the connection matrix

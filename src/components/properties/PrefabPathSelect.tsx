@@ -62,6 +62,7 @@ export function PrefabPathSelect({
       )}
       <div className="flex items-center gap-1.5">
         <select
+          aria-label="Prefab path"
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onBlur={onBlur}
@@ -87,18 +88,18 @@ export function PrefabPathSelect({
         )}
       </div>
       {useOwnCatalog && loading && (
-        <span className="text-[9px] text-tn-text-muted">Loading prefab catalog…</span>
+        <span className="text-[10px] text-tn-text-muted">Loading prefab catalog…</span>
       )}
       {!loading && catalog.error && (
-        <span className="text-[9px] text-amber-400/90">{catalog.error}</span>
+        <span className="text-[10px] text-amber-400/90">{catalog.error}</span>
       )}
       {!loading && catalog.paths.length === 0 && !value && (
-        <span className="text-[9px] text-tn-text-muted leading-snug">
+        <span className="text-[10px] text-tn-text-muted leading-snug">
           Sync Hytale assets in Settings or add Server/Prefabs to your pack.
         </span>
       )}
       {hiddenCount > 0 && (
-        <span className="text-[9px] text-tn-text-muted">
+        <span className="text-[10px] text-tn-text-muted">
           {hiddenCount} more — narrow filter
         </span>
       )}

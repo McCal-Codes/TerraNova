@@ -3,17 +3,21 @@ import { BaseNode, type TypedNodeProps } from "@/nodes/shared/BaseNode";
 import { AssetCategory } from "@/schema/types";
 import { positionInput, positionOutput, densityInput, vectorInput } from "@/nodes/shared/handles";
 import { SchemaFields } from "@/nodes/shared/SchemaFields";
+import { OffsetFields } from "@/nodes/shared/OffsetFields";
+import { getHandles } from "@/nodes/handleRegistry";
+import { formatRange } from "@/nodes/shared/formatters";
 import { useCompoundHandles } from "@/hooks/useCompoundHandles";
 
 // ── Hoisted handle arrays ───────────────────────────────────────────────
 const POSITION_OUTPUT_HANDLES = [positionOutput()];
-const POSITION_PASSTHROUGH_HANDLES = [positionInput("PositionProvider", "Positions"), positionOutput()];
+const POSITION_PASSTHROUGH_HANDLES = [positionInput("Positions", "Positions"), positionOutput()];
+const SURFACE_PROJECTION_HANDLES = [positionInput("PositionProvider", "Positions"), positionOutput()];
 const SCALER_HANDLES = [positionInput("Positions", "Positions"), vectorInput("Scale", "Scale"), positionOutput()];
 const JITTER_HANDLES = [positionInput("Positions", "Positions"), positionOutput()];
 const CLUSTERS_HANDLES = [positionInput("Distributor", "Distributor"), positionInput("Cluster", "Cluster"), positionOutput()];
 const FIELD_FUNCTION_POSITION_HANDLES = [
   densityInput("FieldFunction", "Field Fn"),
-  positionInput("PositionProvider", "Positions"),
+  positionInput("Positions", "Positions"),
   positionOutput(),
 ];
 const CONDITIONAL_POSITION_HANDLES = [
@@ -24,6 +28,23 @@ const CONDITIONAL_POSITION_HANDLES = [
 ];
 const DENSITY_BASED_POSITION_HANDLES = [densityInput("DensityFunction", "Density"), positionOutput()];
 const EXPORTED_POSITION_HANDLES = [positionInput("Input", "Input"), positionOutput()];
+
+/** The ranges a position filter keeps, one per line. */
+function PositionFilterRanges({ ranges }: { ranges: unknown }) {
+  const list = Array.isArray(ranges) ? ranges : [];
+  return (
+    <div className="flex items-start justify-between gap-2 min-w-0">
+      <span className="text-tn-text-muted shrink-0">Keeps</span>
+      <span className="min-w-0 text-right tabular-nums">
+        {list.length === 0
+          ? "nothing"
+          : list.map((range, index) => (
+              <span key={index} className="block truncate">{formatRange(range)}</span>
+            ))}
+      </span>
+    </div>
+  );
+}
 
 export const ListPositionNode = memo(function ListPositionNode(props: TypedNodeProps) {
   const data = props.data;
@@ -46,7 +67,7 @@ export const Mesh2DPositionNode = memo(function Mesh2DPositionNode(props: TypedN
 export const Mesh3DPositionNode = memo(function Mesh3DPositionNode(props: TypedNodeProps) {
   const data = props.data;
   return (
-    <BaseNode {...props} category={AssetCategory.PositionProvider} handles={POSITION_OUTPUT_HANDLES}>
+    <BaseNode {...props} category={AssetCategory.PositionProvider} handles={getHandles("Position:Mesh3D")}>
       <SchemaFields typeKey={data.type} fields={data.fields} />
     </BaseNode>
   );
@@ -60,7 +81,7 @@ export const FieldFunctionPositionNode = memo(function FieldFunctionPositionNode
       category={AssetCategory.PositionProvider}
       handles={FIELD_FUNCTION_POSITION_HANDLES}
     >
-      <SchemaFields typeKey={data.type} fields={data.fields} />
+      <PositionFilterRanges ranges={data.fields.Delimiters} />
     </BaseNode>
   );
 });
@@ -79,14 +100,13 @@ export const OccurrencePositionNode = memo(function OccurrencePositionNode(props
 });
 
 export const OffsetPositionNode = memo(function OffsetPositionNode(props: TypedNodeProps) {
-  const data = props.data;
   return (
     <BaseNode
       {...props}
       category={AssetCategory.PositionProvider}
-      handles={POSITION_PASSTHROUGH_HANDLES}
+      handles={getHandles("Position:Offset")}
     >
-      <SchemaFields typeKey={data.type} fields={data.fields} />
+      <OffsetFields fields={props.data.fields} />
     </BaseNode>
   );
 });
@@ -156,7 +176,7 @@ export const SurfaceProjectionPositionNode = memo(function SurfaceProjectionPosi
     <BaseNode
       {...props}
       category={AssetCategory.PositionProvider}
-      handles={POSITION_PASSTHROUGH_HANDLES}
+      handles={SURFACE_PROJECTION_HANDLES}
     >
       <div className="text-tn-text-muted text-center py-1">Surface projection</div>
     </BaseNode>

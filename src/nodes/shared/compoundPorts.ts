@@ -32,24 +32,24 @@ export const COMPOUND_PORTS: Record<string, CompoundPortConfig> = {
   SmoothMax:        { arrayBase: "Inputs", label: "Input", category: AssetCategory.Density, minSlots: 2 },
   TerrainBoolean:   { arrayBase: "Inputs", label: "Input", category: AssetCategory.Density, minSlots: 2 },
   WeightedSum:      { arrayBase: "Inputs", label: "Input", category: AssetCategory.Density, minSlots: 2 },
+  Nor:              { arrayBase: "Inputs", label: "Input", category: AssetCategory.Density, minSlots: 2 },
+  Xor:              { arrayBase: "Inputs", label: "Input", category: AssetCategory.Density, minSlots: 2 },
   Switch:           { arrayBase: "Inputs", label: "Case",  category: AssetCategory.Density, minSlots: 2 },
   MultiMix:         { arrayBase: "Densities", label: "Density", category: AssetCategory.Density, minSlots: 2 },
+  Pipeline:         { arrayBase: "Pipeline", label: "Stage", category: AssetCategory.Density, minSlots: 1 },
 
   // ── Curve ──────────────────────────────────────────────────────
-  "Curve:Multiplier": { arrayBase: "Inputs", label: "Input", category: AssetCategory.Curve, minSlots: 2 },
-  "Curve:Sum":        { arrayBase: "Inputs", label: "Input", category: AssetCategory.Curve, minSlots: 2 },
+  "Curve:Multiplier": { arrayBase: "Curves", label: "Curve", category: AssetCategory.Curve, minSlots: 2 },
+  "Curve:Sum":        { arrayBase: "Curves", label: "Curve", category: AssetCategory.Curve, minSlots: 2 },
   "Curve:Blend":      { arrayBase: "Inputs", label: "Input", category: AssetCategory.Curve, minSlots: 2 },
-  "Curve:Min":        { arrayBase: "Inputs", label: "Input", category: AssetCategory.Curve, minSlots: 2 },
-  "Curve:Max":        { arrayBase: "Inputs", label: "Input", category: AssetCategory.Curve, minSlots: 2 },
-  "Curve:SmoothMin":  { arrayBase: "Inputs", label: "Input", category: AssetCategory.Curve, minSlots: 2 },
-  "Curve:SmoothMax":  { arrayBase: "Inputs", label: "Input", category: AssetCategory.Curve, minSlots: 2 },
+  "Curve:Min":        { arrayBase: "Curves", label: "Curve", category: AssetCategory.Curve, minSlots: 2 },
+  "Curve:Max":        { arrayBase: "Curves", label: "Curve", category: AssetCategory.Curve, minSlots: 2 },
 
   // ── Pattern ────────────────────────────────────────────────────
   "Pattern:Union":        { arrayBase: "Patterns", label: "Pattern", category: AssetCategory.Pattern, minSlots: 2 },
   "Pattern:Intersection": { arrayBase: "Patterns", label: "Pattern", category: AssetCategory.Pattern, minSlots: 2 },
   "Pattern:And":          { arrayBase: "Patterns", label: "Pattern", category: AssetCategory.Pattern, minSlots: 2 },
   "Pattern:Or":           { arrayBase: "Patterns", label: "Pattern", category: AssetCategory.Pattern, minSlots: 2 },
-  "Pattern:BlockSet":     { arrayBase: "Patterns", label: "Pattern", category: AssetCategory.Pattern, minSlots: 2 },
 
   // ── Prop ───────────────────────────────────────────────────────
   "Prop:Cluster":        { arrayBase: "Props",   label: "Prop",  category: AssetCategory.Prop, minSlots: 2 },
@@ -57,18 +57,26 @@ export const COMPOUND_PORTS: Record<string, CompoundPortConfig> = {
   "Prop:WeightedRandom": { arrayBase: "Entries", label: "Entry", category: AssetCategory.Prop, minSlots: 2 },
   "Prop:Weighted":       { arrayBase: "Entries", label: "Entry", category: AssetCategory.Prop, minSlots: 2 },
   "Prop:Queue":          { arrayBase: "Props",   label: "Prop",  category: AssetCategory.Prop, minSlots: 2 },
+  "Prop:DensitySelector": { arrayBase: "Props",  label: "Prop",  category: AssetCategory.Prop, minSlots: 2 },
 
   // ── Material ───────────────────────────────────────────────────
   "Material:WeightedRandom": { arrayBase: "Entries",   label: "Entry",    category: AssetCategory.MaterialProvider, minSlots: 2 },
   "Material:Queue":          { arrayBase: "Queue",     label: "Material", category: AssetCategory.MaterialProvider, minSlots: 2 },
-  "Material:Striped":        { arrayBase: "Materials", label: "Material", category: AssetCategory.MaterialProvider, minSlots: 2 },
   "Material:FieldFunction":  { arrayBase: "Materials", label: "Material", category: AssetCategory.MaterialProvider, minSlots: 1 },
+  "Material:TerrainDensity": { arrayBase: "Materials", label: "Material", category: AssetCategory.MaterialProvider, minSlots: 1 },
   "Material:SpaceAndDepth":  { arrayBase: "Layers",   label: "Layer",    category: AssetCategory.MaterialProvider, minSlots: 2 },
   "Material:NoiseSelectorMaterial": { arrayBase: "Inputs", label: "Input", category: AssetCategory.MaterialProvider, minSlots: 2 },
   "Material:NoiseSelector":         { arrayBase: "Inputs", label: "Input", category: AssetCategory.MaterialProvider, minSlots: 2 },
 
   // ── Position ───────────────────────────────────────────────────
-  "Position:Union": { arrayBase: "Providers", label: "Provider", category: AssetCategory.PositionProvider, minSlots: 2 },
+  "Position:Union": { arrayBase: "Positions", label: "Positions", category: AssetCategory.PositionProvider, minSlots: 2 },
+
+  // ── Condition ──────────────────────────────────────────────────
+  "Condition:AndCondition": { arrayBase: "Conditions", label: "Condition", category: AssetCategory.Condition, minSlots: 2 },
+  "Condition:OrCondition":  { arrayBase: "Conditions", label: "Condition", category: AssetCategory.Condition, minSlots: 2 },
+
+  // ── Prop distribution ──────────────────────────────────────────
+  "PropDistribution:Union": { arrayBase: "PropDistributions", label: "Distribution", category: AssetCategory.PropDistribution, minSlots: 2 },
 
   // ── Assignment ─────────────────────────────────────────────────
   "Assignment:Weighted": { arrayBase: "Entries", label: "Entry", category: AssetCategory.Assignment, minSlots: 2 },

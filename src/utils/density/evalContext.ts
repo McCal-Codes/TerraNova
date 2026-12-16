@@ -7,10 +7,12 @@ import {
   createHytaleNoise2DWithGradient, createHytaleNoise3DWithGradient,
 } from "../hytaleNoise";
 import { mulberry32 } from "./prng";
-import { deriveNodeSeed } from "./javaRandom";
+import { deriveNodeSeed, worldSeedKey } from "./javaRandom";
 import { voronoiNoise2D, voronoiNoise3D } from "./voronoiNoise";
 import { findDensityRoot, getNodeType, UNSUPPORTED_TYPES } from "./evalTypes";
 import { buildAllHandlers } from "./handlers";
+import { createCaveGraphEngine, type CaveGraphEngine, type GraphSample } from "./caveGraph";
+import type { FrameworkPositions, PositionEnumerator } from "./gamePositions";
 
 /* ── Types ────────────────────────────────────────────────────────── */
 
@@ -39,6 +41,20 @@ export interface EvaluationOptions {
    * matches an unseeded root rather than skipping the derivation.
    */
   worldSeed?: string;
+  /**
+   * Prepared graph generator assets by name (see `prepareGraphGenerator`).
+   * When given, `Graph` nodes carve an approximate cave network; without it
+   * they read their background value.
+   */
+  graphGenerators?: Record<string, unknown>;
+  /** Set by the cave graph engine on the contexts of its content densities. */
+  graphSample?: GraphSample;
+  /**
+   * Position lists the world structure defines under `Framework`, by name
+   * (see `frameworkPositionsOf`). Lets `PositionsCellNoise` place its cells
+   * where the game does when it names one of them.
+   */
+  frameworkPositions?: FrameworkPositions;
 }
 
 export interface EvaluationContext {
@@ -98,6 +114,11 @@ export interface EvalCtx {
   // Memoization cache
   memoCache: Map<string, number>;
 
+  /** Approximate cave networks for `Graph` nodes; absent unless generators were supplied. */
+  caveGraphs?: CaveGraphEngine;
+  /** Present while evaluating a graph content density. */
+  graphSample?: GraphSample;
+
   // Vector evaluation
   evaluateVectorProvider: typeof evaluateVectorProvider;
   vec3Normalize: typeof vec3Normalize;
@@ -108,6 +129,11 @@ export interface EvalCtx {
 
   /** Lazy cache for position-warp preview (PositionsPinch / PositionsTwist). */
   positionListCache?: Map<string, EvaluatedPosition[]>;
+
+  /** World structure position lists a `Framework` position node can name. */
+  frameworkPositions?: FrameworkPositions;
+  /** Compiled game position layouts by source node id; null = not reproducible. */
+  positionEnumerators: Map<string, PositionEnumerator | null>;
 }
 
 export type NodeHandler = (
@@ -118,6 +144,45 @@ export type NodeHandler = (
 ) => number;
 
 /* ── Factory ──────────────────────────────────────────────────────── */
+
+/**
+ * Density types whose game asset calls `DensityAsset.buildInputs(argument, true)`,
+ * which leaves skipped inputs out of the list, so a skipped factor does not turn a
+ * product into 0. Every other type builds a skipped input as a constant 0.
+ * `Mix` is one of them too, but has named inputs here and is handled on its own.
+ */
+const OMITS_SKIPPED_INPUTS = new Set(["Sum", "Multiplier", "Min", "Max", "MultiMix", "Selector", "And", "Or", "Nor", "Xor"]);
+
+function isSkipped(node: Node | undefined): boolean {
+  return (node?.data as { fields?: Record<string, unknown> } | undefined)?.fields?.Skip === true;
+}
+
+/**
+ * The same inputs with the skipped ones gone and the later ones moved up. A MultiMix's
+ * densities and selector are one list in the file, so the last one left is the selector.
+ */
+function withoutSkippedInputs(inputs: Map<string, string>, nodeById: Map<string, Node>): Map<string, string> {
+  const densities = [...inputs.keys()].filter((handle) => /^Densities\[\d+\]$/.test(handle))
+    .sort((a, b) => Number(a.slice(10, -1)) - Number(b.slice(10, -1)));
+  if (densities.length > 0 && inputs.has("Selector")) {
+    const order = [...densities, "Selector"].map((handle) => inputs.get(handle)!);
+    const left = order.filter((source) => !isSkipped(nodeById.get(source)));
+    if (left.length === order.length) return inputs;
+    const selector = left.pop();
+    const moved = new Map(left.map((source, index): [string, string] => [`Densities[${index}]`, source]));
+    return selector ? moved.set("Selector", selector) : moved;
+  }
+  const kept = new Map<string, string>();
+  const listed: { index: number; source: string }[] = [];
+  for (const [handle, source] of inputs) {
+    const match = /^Inputs\[(\d+)\]$/.exec(handle);
+    if (!match) kept.set(handle, source);
+    else if (!isSkipped(nodeById.get(source))) listed.push({ index: Number(match[1]), source });
+  }
+  if (listed.length + kept.size === inputs.size) return inputs;
+  listed.sort((a, b) => a.index - b.index).forEach(({ source }, index) => kept.set(`Inputs[${index}]`, source));
+  return kept;
+}
 
 export function createEvaluationContext(
   nodes: Node[],
@@ -146,8 +211,12 @@ export function createEvaluationContext(
   }
 
   const nodeById = new Map(nodes.map((nd) => [nd.id, nd]));
+  for (const [nodeId, inputs] of inputEdges) {
+    const node = nodeById.get(nodeId);
+    if (node && OMITS_SKIPPED_INPUTS.has(getNodeType(node))) inputEdges.set(nodeId, withoutSkippedInputs(inputs, nodeById));
+  }
   const contentFields = options?.contentFields ?? {};
-  const worldSeed = options?.worldSeed ?? "";
+  const worldSeed = worldSeedKey(options?.worldSeed ?? "");
 
   /**
    * Resolve a node's Seed field to the integer the game would hand its noise field.
@@ -221,7 +290,10 @@ export function createEvaluationContext(
     importResolving.add(name);
     const created = createEvaluationContext(graph.nodes, graph.edges, undefined, {
       contentFields,
+      worldSeed: options?.worldSeed,
       externalDensityExports: externalExportGraphs,
+      graphGenerators: options?.graphGenerators,
+      frameworkPositions: options?.frameworkPositions,
     });
     importResolving.delete(name);
     if (created) {
@@ -265,6 +337,34 @@ export function createEvaluationContext(
     importResolving,
     resolveExternalImport,
     memoCache,
+    frameworkPositions: options?.frameworkPositions,
+    positionEnumerators: new Map(),
+    graphSample: options?.graphSample,
+    caveGraphs: options?.graphGenerators
+      ? createCaveGraphEngine({
+          generators: options.graphGenerators,
+          contentFields,
+          worldSeed: options.worldSeed,
+          compile: (prepared, sample) => {
+            const graph = prepared.__graph as { nodes: Node[]; edges: Edge[] } | undefined;
+            const sub = graph
+              ? createEvaluationContext(graph.nodes, graph.edges, undefined, {
+                  contentFields,
+                  worldSeed: options.worldSeed,
+                  externalDensityExports: externalExportGraphs,
+                  graphSample: sample,
+                })
+              : null;
+            if (!sub) return () => 0;
+            // Cache nodes memoize by position and are never read twice here.
+            let calls = 0;
+            return (x, y, z) => {
+              if (++calls % 50_000 === 0) sub.clearMemo();
+              return sub.evaluate(sub.rootId, x, y, z);
+            };
+          },
+        })
+      : undefined,
     evaluateVectorProvider,
     vec3Normalize,
     vec3Length,
@@ -305,6 +405,13 @@ export function createEvaluationContext(
     return evaluateManualCurvePoints(fields.Points as unknown[] | undefined, inputVal);
   }
 
+  function mixHasSkippedInput(inputs: Map<string, string>): boolean {
+    for (const source of inputs.values()) {
+      if (isSkipped(nodeById.get(source))) return true;
+    }
+    return false;
+  }
+
   function evaluate(nodeId: string, x: number, y: number, z: number): number {
     if (visiting.has(nodeId)) return 0; // cycle guard
     visiting.add(nodeId);
@@ -323,7 +430,9 @@ export function createEvaluationContext(
     let result = 0;
 
     const handler = handlers.get(type);
-    if (handler) {
+    if (fields.Skip === true || (type === "Mix" && mixHasSkippedInput(inputs))) {
+      result = 0; // the game builds a skipped density, and a Mix short of an input, as a constant 0
+    } else if (handler) {
       result = handler(ctx, fields, inputs, x, y, z);
     } else if (UNSUPPORTED_TYPES.has(type)) {
       result = 0;

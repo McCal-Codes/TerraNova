@@ -39,6 +39,8 @@ export function ControlsVoxel() {
   const setShowMaterialColors = usePreviewStore((s) => s.setShowMaterialColors);
   const showVoxelWireframe = usePreviewStore((s) => s.showVoxelWireframe);
   const setShowVoxelWireframe = usePreviewStore((s) => s.setShowVoxelWireframe);
+  const approximateCaves = usePreviewStore((s) => s.approximateCaves);
+  const setApproximateCaves = usePreviewStore((s) => s.setApproximateCaves);
   const showMaterialLegend = usePreviewStore((s) => s.showMaterialLegend);
   const setShowMaterialLegend = usePreviewStore((s) => s.setShowMaterialLegend);
   const showWaterPlane = usePreviewStore((s) => s.showWaterPlane);
@@ -247,8 +249,9 @@ export function ControlsVoxel() {
           className="rounded border border-tn-border bg-tn-surface px-2 py-1 text-xs"
         />
         <p className="text-[10px] text-tn-text-muted leading-snug">
-          Root of the seed chain. Set this to your world&rsquo;s seed to preview the
-          terrain that world actually generates — every seeded node derives from it.
+          Root of the seed chain. Paste the Seed number from your world&rsquo;s
+          config.json to preview the terrain that world actually generates. Every
+          seeded node derives from it.
         </p>
       </PreviewControlGroup>
 
@@ -305,6 +308,10 @@ export function ControlsVoxel() {
         >
           Sync cutaway to 2D Y level ({yLevel})
         </button>
+      </PreviewControlGroup>
+
+      <PreviewControlGroup label="Caves">
+        <PreviewCheckbox checked={approximateCaves} onChange={setApproximateCaves} label="Approximate caves" />
       </PreviewControlGroup>
 
       <PreviewControlGroup label="Materials">

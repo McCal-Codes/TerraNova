@@ -2,6 +2,9 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 import {
   clampLayoutPickerPosition,
   defaultLayoutPickerPosition,
+  layoutPickerClearance,
+  LAYOUT_PICKER_CLEAR_BOTTOM_VAR,
+  LAYOUT_PICKER_CLEAR_TOP_VAR,
   loadLayoutPickerPosition,
   saveLayoutPickerPosition,
 } from "@/utils/layoutPickerPosition";
@@ -58,6 +61,25 @@ export function useDraggableLayoutPicker(containerRef: RefObject<HTMLElement | n
     observer.observe(picker);
     return () => observer.disconnect();
   }, [containerRef, measureAndPlace]);
+
+  // Publish how much room the picker takes so views can pad themselves clear
+  // of it (see layoutPickerClearance). Removed again when the picker unmounts.
+  useEffect(() => {
+    const container = containerRef.current;
+    const picker = pickerRef.current;
+    if (!container) return;
+    const { top, bottom } = layoutPickerClearance(
+      picker ? position : null,
+      container.clientHeight,
+      picker?.offsetHeight ?? 0,
+    );
+    container.style.setProperty(LAYOUT_PICKER_CLEAR_TOP_VAR, `${top}px`);
+    container.style.setProperty(LAYOUT_PICKER_CLEAR_BOTTOM_VAR, `${bottom}px`);
+    return () => {
+      container.style.removeProperty(LAYOUT_PICKER_CLEAR_TOP_VAR);
+      container.style.removeProperty(LAYOUT_PICKER_CLEAR_BOTTOM_VAR);
+    };
+  }, [containerRef, position]);
 
   const onGripPointerDown = useCallback((e: React.PointerEvent<HTMLButtonElement>) => {
     if (!position) return;

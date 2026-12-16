@@ -7,6 +7,7 @@
 
 import { DEFAULT_WORLD_HEIGHT } from "@/constants";
 import { HYTALE_ARRAY_TO_NAMED } from "./translationMaps";
+import { plainMaterialName } from "./plainMaterial";
 import { getSchemaCategory } from "@/schema/schemaLoader";
 import { AssetCategory } from "@/schema/types";
 
@@ -257,6 +258,10 @@ function reverseNoiseFields(
 ): Record<string, unknown> {
   const result = { ...asset };
 
+  // One Frequency can only stand for equal scales. Different ones stay as they are.
+  const scales = ["ScaleX", "ScaleXZ", "ScaleY", "ScaleZ"].filter((name) => name in result).map((name) => result[name]);
+  const sameScales = new Set(scales).size <= 1;
+
   // Scale → Frequency (inverse) for 2D
   if ("Scale" in result && (hytaleType === "SimplexNoise2D" || hytaleType === "CellNoise2D")) {
     const scale = result.Scale as number;
@@ -265,7 +270,7 @@ function reverseNoiseFields(
   }
 
   // ScaleXZ + ScaleY → Frequency for SimplexNoise3D
-  if ("ScaleXZ" in result && hytaleType === "SimplexNoise3D") {
+  if (sameScales && "ScaleXZ" in result && hytaleType === "SimplexNoise3D") {
     const scale = result.ScaleXZ as number;
     result.Frequency = scale !== 0 ? 1 / scale : 1;
     delete result.ScaleXZ;
@@ -273,7 +278,7 @@ function reverseNoiseFields(
   }
 
   // ScaleX + ScaleZ → Frequency for CellNoise2D
-  if ("ScaleX" in result && hytaleType === "CellNoise2D") {
+  if (sameScales && "ScaleX" in result && hytaleType === "CellNoise2D") {
     const scale = result.ScaleX as number;
     result.Frequency = scale !== 0 ? 1 / scale : 1;
     delete result.ScaleX;
@@ -281,7 +286,7 @@ function reverseNoiseFields(
   }
 
   // ScaleX + ScaleY + ScaleZ → Frequency for CellNoise3D
-  if ("ScaleX" in result && hytaleType === "CellNoise3D") {
+  if (sameScales && "ScaleX" in result && hytaleType === "CellNoise3D") {
     const scale = result.ScaleX as number;
     result.Frequency = scale !== 0 ? 1 / scale : 1;
     delete result.ScaleX;
@@ -432,10 +437,6 @@ function reverseColumnLinearFields(asset: Record<string, unknown>): Record<strin
     delete result.MinY;
     delete result.MaxY;
   }
-  delete result.ResultCap;
-  delete result.TopDownOrder;
-  delete result.RelativeToPosition;
-  delete result.BaseHeightName;
   return result;
 }
 
@@ -462,20 +463,15 @@ function reverseColumnPropFields(asset: Record<string, unknown>): Record<string,
     return result;
   }
 
-  if (blocks.length === 1) {
-    const first = blocks[0];
-    result.Height = first.Y ?? 0;
-    const mat = first.Material;
-    if (mat && typeof mat === "object" && "Solid" in (mat as Record<string, unknown>)) {
-      result.Material = (mat as Record<string, unknown>).Solid;
-    } else {
-      result.Material = mat;
-    }
+  const onlyMaterial = blocks.length === 1 ? plainMaterialName(blocks[0].Material) : undefined;
+  if (onlyMaterial !== undefined) {
+    result.Height = blocks[0].Y ?? 0;
+    result.Material = onlyMaterial;
     delete result.ColumnBlocks;
     return result;
   }
 
-  // Multi-block stacks must round-trip as ColumnBlocks (Height/Material only holds one block).
+  // Height/Material only hold one block that is no more than its name.
   result.ColumnBlocks = blocks.map((block) => {
     const { $NodeId: _, ...rest } = block;
     if (rest.Material && typeof rest.Material === "object") {
@@ -495,17 +491,16 @@ function reverseBoxPropFields(asset: Record<string, unknown>): Record<string, un
     result.Size = result.Range;
     delete result.Range;
   }
-  // Unwrap material object
-  if (result.Material && typeof result.Material === "object" && "Solid" in (result.Material as Record<string, unknown>)) {
-    result.Material = (result.Material as Record<string, unknown>).Solid;
-  }
+  result.Material = unwrapMaterial(result.Material);
+  if (result.Material === undefined) delete result.Material;
   return result;
 }
 
 function reversePositionOffsetFields(asset: Record<string, unknown>): Record<string, unknown> {
   const result = { ...asset };
   if ("OffsetX" in result || "OffsetY" in result || "OffsetZ" in result) {
-    result.Offset = {
+    // The game reads these older fields only when there is no Offset.
+    result.Offset ??= {
       x: (result.OffsetX as number) ?? 0,
       y: (result.OffsetY as number) ?? 0,
       z: (result.OffsetZ as number) ?? 0,
@@ -517,105 +512,60 @@ function reversePositionOffsetFields(asset: Record<string, unknown>): Record<str
   return result;
 }
 
-function reverseCacheFields(asset: Record<string, unknown>): Record<string, unknown> {
-  const result = { ...asset };
-  delete result.Capacity;
-  delete result.ExportAs;
-  return result;
-}
-
+/**
+ * The editor keeps the mesh's settings on the node itself, with one spacing.
+ * The fallbacks are the game's own defaults for a mesh that leaves them out.
+ */
 function reverseMesh2DPositionFields(asset: Record<string, unknown>): Record<string, unknown> {
   const result = { ...asset };
-  if ("PointGenerator" in result && typeof result.PointGenerator === "object") {
+  if (result.PointGenerator && typeof result.PointGenerator === "object") {
     const pg = result.PointGenerator as Record<string, unknown>;
-    result.Resolution = (pg.ScaleX as number) ?? (pg.Spacing as number) ?? 8;
-    result.Jitter = pg.Jitter ?? 0.4;
+    const spacing = pg.ScaleX ?? pg.Spacing ?? 40;
+    result.Resolution = spacing;
+    result.Jitter = pg.Jitter ?? 0.35;
+    if (pg.Seed !== undefined) result.Seed = pg.Seed;
+    for (const axis of ["ScaleY", "ScaleZ"]) {
+      if (pg[axis] !== undefined && pg[axis] !== spacing) result[axis] = pg[axis];
+    }
     delete result.PointGenerator;
   }
-  delete result.PointsY;
   return result;
 }
 
+/** Converts each layer. The layer list itself is the same in both formats. */
 function reverseSpaceAndDepthFields(
   asset: Record<string, unknown>,
   ctx: ImportContext,
   metadata: ImportMetadata,
 ): Record<string, unknown> {
-  const result = { ...asset };
-  if ("Layers" in result && Array.isArray(result.Layers)) {
-    const layers = result.Layers as Record<string, unknown>[];
+  return {
+    ...asset,
+    Layers: (asset.Layers as unknown[]).map((layer) =>
+      layer && typeof layer === "object" && "Type" in layer
+        ? transformNodeToInternal(layer as Record<string, unknown>, { ...ctx, parentField: "Layers" }, metadata)
+        : layer,
+    ),
+  };
+}
 
-    if (layers.length > 2) {
-      // 3+ layers: preserve the original data as opaque passthrough.
-      // Store the raw Layers array, LayerContext, and MaxExpectedDepth
-      // so the export path can emit them verbatim.
-      result.__rawLayers = result.Layers;
-      result.__rawLayerContext = result.LayerContext;
-      result.__rawMaxExpectedDepth = result.MaxExpectedDepth;
-      delete result.Layers;
-      delete result.LayerContext;
-      delete result.MaxExpectedDepth;
-    } else if (layers.length >= 2) {
-      // 2-layer case: flatten to DepthThreshold/Empty/Solid as before
-      const emptyLayer = layers[0];
-      const solidLayer = layers[1];
-      result.DepthThreshold = (emptyLayer.Thickness as number) ?? 2;
-
-      // Reverse-transform the Material child nodes
-      const emptyMat = emptyLayer.Material;
-      if (emptyMat && typeof emptyMat === "object" && "Type" in (emptyMat as Record<string, unknown>)) {
-        result.Empty = transformNodeToInternal(emptyMat as Record<string, unknown>, { ...ctx, parentField: "Material" }, metadata);
-      } else {
-        result.Empty = unwrapMaterial(emptyMat) ?? emptyMat;
-      }
-
-      const solidMat = solidLayer.Material;
-      if (solidMat && typeof solidMat === "object" && "Type" in (solidMat as Record<string, unknown>)) {
-        result.Solid = transformNodeToInternal(solidMat as Record<string, unknown>, { ...ctx, parentField: "Material" }, metadata);
-      } else {
-        result.Solid = unwrapMaterial(solidMat) ?? solidMat;
-      }
-
-      // Preserve the actual MaxExpectedDepth instead of discarding it
-      if ("MaxExpectedDepth" in result) {
-        result.__originalMaxExpectedDepth = result.MaxExpectedDepth;
-      }
-
-      delete result.Layers;
-      delete result.LayerContext;
-      delete result.MaxExpectedDepth;
-    } else {
-      // 0-1 layers: still clean up Hytale-only fields
-      delete result.Layers;
-      delete result.LayerContext;
-      delete result.MaxExpectedDepth;
-    }
-  }
+/**
+ * DensitySelector: each delimiter holds its range and its prop. The props become
+ * `Props[]` so they are nodes, the rest of each delimiter stays in `Delimiters`.
+ * Delimiters without a prop go last, so the two lists keep the same order.
+ */
+function reverseDensitySelectorFields(asset: Record<string, unknown>): Record<string, unknown> {
+  if (!Array.isArray(asset.Delimiters)) return asset;
+  const delimiters = asset.Delimiters as Record<string, unknown>[];
+  const withProp = delimiters.filter((delimiter) => delimiter?.Prop);
+  const { Delimiters: _, ...result } = asset;
+  if (withProp.length > 0) result.Props = withProp.map((delimiter) => delimiter.Prop);
+  result.Delimiters = [...withProp, ...delimiters.filter((delimiter) => !delimiter?.Prop)]
+    .map((delimiter) => Object.fromEntries(Object.entries(delimiter ?? {}).filter(([key]) => key !== "Prop")));
   return result;
 }
 
-function reverseFieldFunctionPositionFields(asset: Record<string, unknown>): Record<string, unknown> {
-  const result = { ...asset };
-  // Positions → PositionProvider
-  if ("Positions" in result) {
-    result.PositionProvider = result.Positions;
-    delete result.Positions;
-  }
-  // Delimiters → Threshold (take Min from first delimiter)
-  if ("Delimiters" in result && Array.isArray(result.Delimiters)) {
-    const delimiters = result.Delimiters as Record<string, unknown>[];
-    if (delimiters.length > 0) {
-      result.Threshold = delimiters[0].Min ?? 0;
-    }
-    delete result.Delimiters;
-  }
-  // Rename FieldFunction → DensityFunction
-  if ("FieldFunction" in result) {
-    result.DensityFunction = result.FieldFunction;
-    delete result.FieldFunction;
-  }
-  return result;
-}
+/** The inputs of a Cluster prop besides its props. */
+const CLUSTER_INPUTS = ["DistanceCurve", "Pattern", "Scanner"];
 
 function reverseClusterPropFields(
   asset: Record<string, unknown>,
@@ -626,6 +576,8 @@ function reverseClusterPropFields(
   if ("WeightedProps" in result && result.WeightedProps != null) {
     const wp = result.WeightedProps;
     const props: unknown[] = [];
+    const weights = Object.values(wp as Record<string, { Weight?: number } | null>).map((entry) => entry?.Weight ?? 1);
+    if (weights.some((weight) => weight !== 1)) result.Weights = weights;
 
     if (Array.isArray(wp)) {
       // Array format (correct Hytale format)
@@ -652,23 +604,15 @@ function reverseClusterPropFields(
     result.Props = props;
     delete result.WeightedProps;
   }
+  for (const key of CLUSTER_INPUTS) {
+    const child = result[key];
+    if (child && typeof child === "object" && "Type" in child) {
+      result[key] = transformNodeToInternal(child as Record<string, unknown>, { ...ctx, parentField: key }, metadata);
+    }
+  }
   // Preserve Range, Seed, and DistanceCurve for round-trip fidelity.
   // These were previously deleted, causing data loss on re-export.
   return result;
-}
-
-function reverseDirectionalityFields(
-  asset: Record<string, unknown>,
-  hytaleType: string,
-): Record<string, unknown> {
-  if (hytaleType === "Random") {
-    const result = { ...asset };
-    // Random → Uniform, strip Seed and Pattern (not part of internal format)
-    delete result.Seed;
-    delete result.Pattern;
-    return result;
-  }
-  return asset;
 }
 
 // ---------------------------------------------------------------------------
@@ -710,14 +654,7 @@ function stripNodeIds(value: unknown): unknown {
 // ---------------------------------------------------------------------------
 
 function unwrapMaterial(value: unknown): unknown {
-  if (
-    value && typeof value === "object" && !Array.isArray(value) &&
-    "Solid" in (value as Record<string, unknown>) &&
-    !("Type" in (value as Record<string, unknown>))
-  ) {
-    return (value as Record<string, unknown>).Solid;
-  }
-  return value;
+  return plainMaterialName(value) ?? value;
 }
 
 // ---------------------------------------------------------------------------
@@ -752,25 +689,20 @@ function distributeInputs(
 ): Record<string, unknown> {
   const result: Record<string, unknown> = {};
   if (asset && hasKeyedMultiMixInputs(asset)) {
-    result.Inputs = inputs;
+    // The game takes the last input as the selector, whatever the keys say
+    if (inputs.length > 1) result.Densities = inputs.slice(0, -1);
+    if (inputs.length > 0) result.Selector = inputs[inputs.length - 1];
     return result;
   }
   const handleNames = HYTALE_ARRAY_TO_NAMED[internalType];
-  if (!handleNames) {
-    // No named handles — keep as Inputs[]
+  if (!handleNames || inputs.length > handleNames.length) {
+    // No named handles, or more inputs than the type has (the game ignores the
+    // extra ones): keep them in their places, so an extra cannot replace a real one.
     result.Inputs = inputs;
     return result;
   }
 
-  for (let i = 0; i < inputs.length; i++) {
-    if (i < handleNames.length) {
-      result[handleNames[i]] = inputs[i];
-    } else {
-      // Overflow — shouldn't happen for known types, but keep as array
-      if (!result.Inputs) result.Inputs = [];
-      (result.Inputs as unknown[]).push(inputs[i]);
-    }
-  }
+  for (let i = 0; i < inputs.length; i++) result[handleNames[i]] = inputs[i];
 
   return result;
 }
@@ -779,7 +711,7 @@ function distributeInputs(
 // Infer category from Hytale $NodeId prefix
 // ---------------------------------------------------------------------------
 
-function inferCategoryFromNodeId(nodeId: string): string | undefined {
+export function inferCategoryFromNodeId(nodeId: string): string | undefined {
   if (nodeId.includes("DensityNode") || nodeId.includes(".Density")) return "density";
   if (nodeId.includes("MaterialProvider")) return "material";
   if (nodeId.includes("SADMP") || nodeId.includes(".Layer")) return "layer";
@@ -790,6 +722,7 @@ function inferCategoryFromNodeId(nodeId: string): string | undefined {
   if (nodeId.includes(".Scanner")) return "scanner";
   if (nodeId.includes(".Assignments")) return "assignment";
   if (nodeId.includes(".PropDistribution")) return "propdistribution";
+  if (nodeId.includes(".GraphPass")) return "graphpass";
   if (nodeId.includes("Positions")) return "position";
   if (nodeId.includes("VectorProvider") || nodeId.includes("Point3D")) return "vector";
   if (nodeId.includes("PointGenerator")) return "pointgenerator";
@@ -836,7 +769,7 @@ function reverseFieldFunctionMaterialDelimiters(
   ctx: ImportContext,
   metadata: ImportMetadata,
 ): Record<string, unknown> {
-  const output: Record<string, unknown> = { Type: "FieldFunction" };
+  const output: Record<string, unknown> = { Type: asset.Type };
 
   // Transform the density subtree
   const densityTree = asset.FieldFunction as Record<string, unknown> | undefined;
@@ -888,6 +821,26 @@ function reverseFieldFunctionMaterialDelimiters(
 // ---------------------------------------------------------------------------
 // Queue[FieldFunction] → Conditional chain reverse transform
 // ---------------------------------------------------------------------------
+
+/** The upper limit a Conditional is exported with, in place of "no limit". */
+const CONDITIONAL_UPPER_LIMIT = 1000;
+
+/**
+ * Whether a queue is one a Conditional chain can stand for: every entry but the
+ * last has a single range with no real upper limit, and the last is a fallback.
+ * Anything else (more ranges, an upper limit, other entries in between, or no
+ * fallback) has no place in a Conditional and has to stay a Queue.
+ */
+function isConditionalChain(queue: Record<string, unknown>[]): boolean {
+  if (queue.length < 2) return false;
+  const fallback = queue[queue.length - 1];
+  if (!fallback || fallback.Type === "FieldFunction" || fallback.Type === "Queue") return false;
+  return queue.slice(0, -1).every((entry) => {
+    if (entry?.Type !== "FieldFunction" || entry.ExportAs || entry.Skip === true || !Array.isArray(entry.Delimiters)) return false;
+    const [range, ...others] = entry.Delimiters as Record<string, unknown>[];
+    return others.length === 0 && typeof range?.From === "number" && range.To === CONDITIONAL_UPPER_LIMIT;
+  });
+}
 
 /**
  * Reverse a Hytale Queue of FieldFunction entries (with Delimiters) back into
@@ -996,6 +949,24 @@ function transformNodeToInternal(
   ctx: ImportContext,
   metadata: ImportMetadata,
 ): Record<string, unknown> | string {
+  const result = convertNodeToInternal(asset, ctx, metadata);
+  // A node its author turned off has to stay off, whatever shape it was read into.
+  return asset.Skip === true && typeof result === "object" ? { ...result, Skip: true } : result;
+}
+
+/** Reads a plain X/Y/Z point, or null when the value is something else. */
+function readPoint(value: unknown): { x: number; y: number; z: number } | null {
+  if (!value || typeof value !== "object" || Array.isArray(value) || "Type" in value) return null;
+  const { X, Y, Z } = value as Record<string, unknown>;
+  if (![X, Y, Z].some((component) => typeof component === "number")) return null;
+  return { x: (X as number) ?? 0, y: (Y as number) ?? 0, z: (Z as number) ?? 0 };
+}
+
+function convertNodeToInternal(
+  asset: Record<string, unknown>,
+  ctx: ImportContext,
+  metadata: ImportMetadata,
+): Record<string, unknown> | string {
   // Material leaf: { $NodeId, Solid: "name" } without Type → unwrap to string
   if (!("Type" in asset) && "Solid" in asset) {
     return asset.Solid as string;
@@ -1018,10 +989,22 @@ function transformNodeToInternal(
     inferCategoryFromType(hytaleType) ??
     (ctx.parentField ? inferCategoryFromParent(ctx.parentField) : "density");
 
+  // A constant vector provider is one node holding its point
+  const constantVector = hytaleType === "Constant" ? readPoint(asset.Vector) : null;
+  if (constantVector) {
+    return {
+      Type: "Constant",
+      ...(nodeId ? { __hytaleNodeId: nodeId } : {}),
+      Value: constantVector,
+      ...(asset.ExportAs ? { ExportAs: asset.ExportAs } : {}),
+    };
+  }
+
   // Detect Abs(SimplexNoise) compound → collapse to SimplexRidgeNoise
   if (hytaleType === "Abs" && "Inputs" in asset && Array.isArray(asset.Inputs)) {
     const rawInputs = asset.Inputs as Record<string, unknown>[];
-    if (rawInputs.length === 1 && rawInputs[0]?.Type) {
+    // An exported Abs is imported by name elsewhere, so it has to stay itself.
+    if (rawInputs.length === 1 && rawInputs[0]?.Type && !asset.ExportAs && rawInputs[0].Skip !== true) {
       const innerType = rawInputs[0].Type as string;
       if (innerType === "SimplexNoise2D" || innerType === "SimplexNoise3D") {
         const ridgeType = innerType === "SimplexNoise2D" ? "SimplexRidgeNoise2D" : "SimplexRidgeNoise3D";
@@ -1038,7 +1021,7 @@ function transformNodeToInternal(
   // Detect Normalizer(YValue) compound → collapse to GradientDensity
   if (hytaleType === "Normalizer" && "Inputs" in asset && Array.isArray(asset.Inputs)) {
     const rawInputs = asset.Inputs as Record<string, unknown>[];
-    if (rawInputs.length === 1 && rawInputs[0]?.Type === "YValue") {
+    if (rawInputs.length === 1 && rawInputs[0]?.Type === "YValue" && rawInputs[0].Skip !== true) {
       const fromMin = (asset.FromMin as number) ?? 0;
       const fromMax = (asset.FromMax as number) ?? DEFAULT_WORLD_HEIGHT;
       return {
@@ -1049,7 +1032,7 @@ function transformNodeToInternal(
     }
   }
 
-  // Detect SpaceAndDepth with Layers → reverse to flat DepthThreshold/Solid/Empty
+  // SpaceAndDepth keeps its layers, however many there are
   if (hytaleType === "SpaceAndDepth" && category === "material" &&
       "Layers" in asset && Array.isArray(asset.Layers)) {
     const fields: Record<string, unknown> = {};
@@ -1074,7 +1057,8 @@ function transformNodeToInternal(
   }
 
   // Detect standalone FieldFunction MaterialProvider with Delimiters → expand to Materials[]
-  if (hytaleType === "FieldFunction" && category === "material" &&
+  // TerrainDensity has the same delimiters, without a density of its own
+  if ((hytaleType === "TerrainDensity" || (hytaleType === "FieldFunction" && category === "material")) &&
       "Delimiters" in asset && Array.isArray(asset.Delimiters)) {
     return reverseFieldFunctionMaterialDelimiters(asset, ctx, metadata);
   }
@@ -1083,8 +1067,7 @@ function transformNodeToInternal(
   if (hytaleType === "Queue" && category === "material" &&
       "Queue" in asset && Array.isArray(asset.Queue)) {
     const queueArray = asset.Queue as Record<string, unknown>[];
-    if (queueArray.length >= 2 &&
-        queueArray[0]?.Type === "FieldFunction" && "Delimiters" in queueArray[0]) {
+    if (isConditionalChain(queueArray)) {
       return reverseQueueFieldFunctionChain(queueArray, ctx, metadata);
     }
   }
@@ -1149,8 +1132,8 @@ function transformNodeToInternal(
     ...(nodeId ? { __hytaleNodeId: nodeId } : {}),
   };
 
-  // Switch → Conditional (density context only)
-  if (hytaleType === "Switch" && category === "density") {
+  // Switch → Conditional (density context only), for files where it stood in for one; a real Switch has cases
+  if (hytaleType === "Switch" && category === "density" && !("SwitchCases" in asset)) {
     output.Type = "Conditional";
   }
 
@@ -1258,11 +1241,6 @@ function transformNodeToInternal(
     delete processedFields.Value;
   }
 
-  // Cache
-  if (hytaleType === "Cache" && category === "density") {
-    processedFields = reverseCacheFields(processedFields);
-  }
-
   // ColumnLinear scanner
   if (hytaleType === "ColumnLinear" && category === "scanner") {
     processedFields = reverseColumnLinearFields(processedFields);
@@ -1271,6 +1249,10 @@ function transformNodeToInternal(
   // Prefab prop
   if (hytaleType === "Prefab" && category === "prop") {
     processedFields = reversePrefabPropFields(processedFields);
+  }
+
+  if (hytaleType === "DensitySelector") {
+    processedFields = reverseDensitySelectorFields(processedFields);
   }
 
   // Column prop
@@ -1293,20 +1275,6 @@ function transformNodeToInternal(
     processedFields = reverseMesh2DPositionFields(processedFields);
   }
 
-  // FieldFunction position → reverse to DensityBased with PositionProvider/Threshold
-  if (hytaleType === "FieldFunction" && category === "position") {
-    processedFields = reverseFieldFunctionPositionFields(processedFields);
-    output.Type = "DensityBased";
-  }
-
-  // Directionality: Random → Uniform
-  if (category === "directionality") {
-    processedFields = reverseDirectionalityFields(processedFields, hytaleType);
-    if (hytaleType === "Random") {
-      output.Type = "Uniform";
-    }
-  }
-
   // Environment: Constant → Default only for the literal "default" sentinel.
   // Real Hytale biomes mostly use Constant with named env assets (Env_*), and
   // those must stay Constant to round-trip without losing references.
@@ -1327,6 +1295,14 @@ function transformNodeToInternal(
       processedFields.ReturnType = (rt.Type as string) ?? "Distance";
       if (rt.Type === "Curve" && rt.Curve) {
         processedFields.ReturnCurve = rt.Curve;
+      } else if (rt.Type === "CellValue") {
+        // The density each cell samples at its own position, and the value where no cell is in reach.
+        if (rt.Density) processedFields.ReturnDensity = rt.Density;
+        if (typeof rt.DefaultValue === "number") processedFields.ReturnDefaultValue = rt.DefaultValue;
+      } else if (Object.keys(rt).some((key) => key !== "Type" && !key.startsWith("$"))) {
+        // Settings this editor has no fields for (the Density return type's
+        // delimiters, for one) ride along as text so a save writes them back.
+        processedFields.ReturnTypeData = JSON.stringify(rt);
       }
     }
     // Normalize: when ReturnType is the string "Curve" with a top-level Curve field,
@@ -1360,19 +1336,10 @@ function transformNodeToInternal(
 
     // Detect Point3D objects: no Type field, has X/Y/Z numeric fields.
     // Convert to a typed Constant vector so jsonToGraph creates a proper child node.
-    if (
-      value && typeof value === "object" && !Array.isArray(value) &&
-      !("Type" in (value as Record<string, unknown>)) &&
-      "X" in (value as Record<string, unknown>)
-    ) {
-      const pt = value as Record<string, unknown>;
-      if (typeof pt.X === "number" || typeof pt.Y === "number" || typeof pt.Z === "number") {
-        output[key] = {
-          Type: "Constant",
-          Value: { x: (pt.X as number) ?? 0, y: (pt.Y as number) ?? 0, z: (pt.Z as number) ?? 0 },
-        };
-        continue;
-      }
+    const point = readPoint(value);
+    if (point) {
+      output[key] = { Type: "Constant", Value: point };
+      continue;
     }
 
     // Nested asset object
@@ -1478,8 +1445,26 @@ function inferCategoryFromParent(parentField: string): string {
     Floor: "pattern",
     Ceiling: "pattern",
     Surface: "pattern",
+    Medium: "pattern",
+    Wall: "pattern",
+    Origin: "pattern",
+    Patterns: "pattern",
+    MoldingPattern: "pattern",
+    NorthPattern: "pattern",
+    SouthPattern: "pattern",
+    EastPattern: "pattern",
+    WestPattern: "pattern",
+    MoldingScanner: "scanner",
+    Curves: "curve",
+    CurveA: "curve",
+    CurveB: "curve",
+    Mask: "blockMask",
+    Props: "prop",
+    BlockMask: "blockMask",
     PositionProvider: "position",
     Positions: "position",
+    Distributor: "position",
+    Cluster: "position",
     PropDistribution: "propdistribution",
     PropDistributions: "propdistribution",
     Scanner: "scanner",
@@ -1558,7 +1543,7 @@ export function hytaleToInternal(
  *
  * Returns { level, material } if a non-boilerplate fluid is found, else null.
  */
-function extractFluidInfo(
+export function extractFluidInfo(
   emptyBranch: Record<string, unknown>,
 ): { level: number; material: string } | null {
   // Direct SimpleHorizontal
@@ -1649,11 +1634,10 @@ export function hytaleToInternalBiome(
           if (fluidInfo) {
             output.FluidLevel = fluidInfo.level;
             output.FluidMaterial = fluidInfo.material;
-          } else {
-            // Preserve original Empty branch for lossless round-trip
-            // (complex Empty branches that don't match known fluid patterns)
-            output._originalEmptyBranch = mp.Empty;
           }
+          // Always kept: the level and material alone leave out the base heights,
+          // the bottom, and any further bands or fluids.
+          output._originalEmptyBranch = mp.Empty;
         }
       } else {
         output[key] = transformNodeToInternal(mp, { parentField: "MaterialProvider" }, metadata);

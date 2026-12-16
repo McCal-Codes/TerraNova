@@ -164,7 +164,7 @@ const handleFractalNoise3D: NodeHandler = (ctx, fields, _inputs, x, y, z) => {
 };
 
 /**
- * `WhiteNoise` (Update 6) — uniform random in [-1, 1], deterministic per
+ * `WhiteNoise` — uniform random in [-1, 1], deterministic per
  * position.
  *
  * A hash rather than a stream: the engine seeds a fresh random from the

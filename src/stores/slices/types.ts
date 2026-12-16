@@ -19,6 +19,14 @@ export interface NoiseRangeConfig {
   MaxBiomeEdgeDistance: number;
 }
 
+/** A prop entry's own settings, beside its distribution. */
+export interface PropMeta {
+  Runtime: number;
+  Skip: boolean;
+  /** How far the entry's context reaches ("Biome", "Chunk" or "Prop"). Absent when the file has none. */
+  ContextPrecision?: string;
+}
+
 export interface BiomeConfig {
   Name: string;
   EnvironmentProvider: Record<string, unknown>;
@@ -31,7 +39,7 @@ export interface BiomeConfig {
    * carries the field, so nothing writes it back.
    */
   MapColor?: string;
-  propMeta: Array<{ Runtime: number; Skip: boolean }>;
+  propMeta: PropMeta[];
 }
 
 export interface SettingsConfig {
@@ -178,13 +186,13 @@ export interface BiomeSectionsSliceState {
   addPropSectionWithGraph: (
     nodes: import("@xyflow/react").Node[],
     edges: import("@xyflow/react").Edge[],
-    meta?: { Runtime: number; Skip: boolean },
+    meta?: PropMeta,
   ) => string | null;
   replacePropSectionGraph: (
     propIndex: number,
     nodes: import("@xyflow/react").Node[],
     edges: import("@xyflow/react").Edge[],
-    meta?: { Runtime: number; Skip: boolean },
+    meta?: PropMeta,
   ) => void;
   removePropSection: (key: string) => void;
   duplicatePropSection: (propIndex: number) => string | null;

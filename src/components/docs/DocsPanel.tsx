@@ -580,7 +580,7 @@ const DocTreeNodeItem = memo(function DocTreeNodeItem({
           return (
             <span
               key={tag}
-              className={`shrink-0 text-[9px] font-semibold uppercase tracking-wide border rounded px-1 py-px leading-tight ${style.className}`}
+              className={`shrink-0 text-[10px] font-semibold uppercase tracking-wide border rounded px-1 py-px leading-tight ${style.className}`}
             >
               {style.label}
             </span>
@@ -1064,6 +1064,7 @@ function SettingsSelect<T extends string>({
         <div className="mt-0.5 text-[10px] leading-tight text-tn-text-muted">{description}</div>
       </div>
       <select
+        aria-label={label}
         className="rounded border border-tn-border bg-tn-bg px-2 py-1 text-xs text-tn-text focus:outline-none focus:border-tn-accent"
         value={value}
         onChange={(e) => onChange(e.target.value as T)}
@@ -2017,7 +2018,7 @@ export function DocsPanel() {
                 </div>
                 {/* Context axis tick labels */}
                 {parsed.context && (
-                  <div className="relative flex justify-between text-[9px] text-tn-text-muted/60 font-mono px-0">
+                  <div className="relative flex justify-between text-[10px] text-tn-text-muted/60 font-mono px-0">
                     <span>{ctxMin}</span>
                     {hasZeroCross && (
                       <span className="absolute -translate-x-1/2" style={{ left: `${zeroFrac * 100}%` }}>0</span>

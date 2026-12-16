@@ -314,12 +314,15 @@ const ThresholdedHeatmapInner = forwardRef<
           style={{ transformOrigin: "center center", willChange: "transform" }}
         >
           <canvas
+            role="img"
+            aria-label="Thresholded heatmap"
             ref={setRefs}
             data-tn-heatmap-base
             className="absolute inset-0 w-full h-full border border-tn-border"
             style={{ imageRendering: canvasTransform.scale > 2 ? "auto" : "pixelated" }}
           />
           <canvas
+            aria-hidden
             ref={overlayRef}
             data-tn-heatmap-overlay
             className="absolute inset-0 w-full h-full"
@@ -358,7 +361,7 @@ const ThresholdedHeatmapInner = forwardRef<
 
       {/* Zoom indicator */}
       {canvasTransform.scale !== 1 && (
-        <div className={`absolute top-3 left-3 text-[9px] ${previewHudBadgeClass}`}>
+        <div className={`absolute top-3 left-3 text-[10px] ${previewHudBadgeClass}`}>
           {canvasTransform.scale.toFixed(1)}x
         </div>
       )}

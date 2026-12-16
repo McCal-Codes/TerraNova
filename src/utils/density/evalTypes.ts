@@ -21,6 +21,7 @@ const APPROXIMATED_TYPES = new Set([
   "CaveDensity",
   "DistanceToBiomeEdge",
   "GradientWarp",
+  "Graph",
 ]);
 
 export function getEvalStatus(type: string): EvalStatus {
@@ -69,6 +70,11 @@ export const DENSITY_TYPES = new Set([
   "Angle",
   "OffsetConstant",
   "Cache2D",
+  "Graph",
+  // And / Or / Not evaluate too, but share their names with material and
+  // cave selector conditions, so they are not listed as density types here.
+  "Selector", "Comparator", "LessOrEqual", "LessThan", "GreaterOrEqual", "GreaterThan",
+  "Nor", "Xor", "Equal", "Trig",
 ]);
 
 export function getNodeType(node: Node): string {

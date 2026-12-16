@@ -198,10 +198,17 @@ if (worldStructureJson) {
       Lacunarity: 2.0,
       Gain: 0.5,
     },
-    ContentFields: [
-      { Type: "BaseHeight", Name: "Base", Y: 100 },
-      { Type: "BaseHeight", Name: "Water", Y: 100 },
-      { Type: "BaseHeight", Name: "Bedrock", Y: 0 },
+    // Hytale 0.8.1 reads base heights from Framework DecimalConstants and
+    // ignores the older ContentFields list.
+    Framework: [
+      {
+        Type: "DecimalConstants",
+        Entries: [
+          { Name: "Base", Value: 100 },
+          { Name: "Water", Value: 100 },
+          { Name: "Bedrock", Value: 0 },
+        ],
+      },
     ],
   };
   writeFileSync(join(outWorlds, "MainWorld.json"), JSON.stringify(defaultWorld, null, 2));

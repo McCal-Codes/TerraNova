@@ -5,7 +5,7 @@ import com.hypixel.hytale.builtin.hytalegenerator.rng.RngField;
 import java.io.PrintWriter;
 
 /**
- * Ground-truth dumper for the Update 6 `WhiteNoise` density node.
+ * Ground-truth dumper for the Hytale 0.8.1 `WhiteNoise` density node.
  *
  * Declared in the V2 density package so it can construct {@link WhiteNoiseDensity}
  * and populate a package-visible {@link Density.Context} directly.
@@ -13,7 +13,7 @@ import java.io.PrintWriter;
  * Two layers are pinned separately, mirroring Parity.java's split:
  *
  *   "rngField" — RngField.get(x, y, z), the raw positional hash.
- *   "density"  — WhiteNoiseDensity.process(), which is what a graph actually
+ *   "density"  — WhiteNoiseDensity.evaluate(), which is what a graph actually
  *                evaluates and includes whatever scaling sits on top of the hash.
  *
  * A failure only in "density" means the mapping from hash to double is wrong;
@@ -57,7 +57,7 @@ public final class WhiteNoiseParity {
 
                         Density.Context ctx = new Density.Context();
                         ctx.position.set(x, y, z);
-                        den.append(density.process(ctx));
+                        den.append(density.evaluate(ctx));
                     }
                 }
             }

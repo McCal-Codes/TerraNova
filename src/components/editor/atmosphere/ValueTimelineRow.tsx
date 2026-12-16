@@ -43,7 +43,7 @@ export function ValueTimelineRow({ label, keyframes, currentHour, onSelectHour }
                   style={{ height: `${Math.max(12, normalized || 0)}%` }}
                 />
               </div>
-              <p className="py-0.5 text-center text-[9px] font-mono text-tn-text-muted">{hour}</p>
+              <p className="py-0.5 text-center text-[10px] font-mono text-tn-text-muted">{hour}</p>
             </button>
           );
         })}

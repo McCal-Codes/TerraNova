@@ -91,7 +91,10 @@ const handleGradient: NodeHandler = (ctx, fields, inputs, x, y, z) => {
   }
 
   // Directional derivative via finite differences along Axis
-  const axis = fields.Axis as { x: number; y: number; z: number } | undefined;
+  const axisId = inputs.get("Axis");
+  const axis = axisId
+    ? ctx.evaluateVectorProvider(axisId, x, y, z, ctx.nodeById, ctx.inputEdges, ctx.evaluate)
+    : fields.Axis as { x: number; y: number; z: number } | undefined;
   const ax = Number(axis?.x ?? 0);
   const ay = Number(axis?.y ?? 1);
   const az = Number(axis?.z ?? 0);

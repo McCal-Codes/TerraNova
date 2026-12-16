@@ -1,5 +1,6 @@
 import { isHytaleNativeFormat, hytaleToInternal, hytaleToInternalBiome, type ImportMetadata } from "@/utils/hytaleToInternal";
 import { internalToHytale, internalToHytaleBiome } from "@/utils/internalToHytale";
+import { rootNodeType } from "@/utils/graphToJson";
 import { hasOldTerraNovaNaming, migrateAssetTree } from "@/utils/migration";
 import { migrateLegacyPropsAndAtmosphere } from "@/utils/migrateLegacyPropsAndAtmosphere";
 import type { PreservedNodeEditorMetadata } from "@/utils/nodeEditorMetadata";
@@ -103,6 +104,8 @@ function hasHytaleFieldNames(content: Record<string, unknown>): boolean {
       for (const [field, types] of Object.entries(HYTALE_ONLY_FIELDS)) {
         if (field in rec && types.includes(type)) return true;
       }
+      // The editor keeps the name of a return type here; the game keeps the whole asset
+      if (type === "PositionsCellNoise" && typeof rec.ReturnType === "object" && rec.ReturnType !== null) return true;
     }
 
     // Recurse into child objects
@@ -205,11 +208,19 @@ export function normalizeExport(
   preservedMetadata?: PreservedNodeEditorMetadata | null,
 ): Record<string, unknown> {
   if ("Type" in content) {
-    return internalToHytale(
-      content as { Type: string; [key: string]: unknown },
+    const rootType = rootNodeType(content);
+    const result = internalToHytale(
+      // "Prop:Constant" tells the exporter which kind of Constant the file holds
+      (rootType?.endsWith(`:${content.Type}`) ? { ...content, Type: rootType } : content) as { Type: string; [key: string]: unknown },
       nodes,
       preservedMetadata,
     );
+    // Spawn positions are never turned into a graph, so they are still in the
+    // game's format. Converting them again would read them as density nodes.
+    if (content.Type === "NoiseRange" && "SpawnPositions" in content) {
+      result.SpawnPositions = content.SpawnPositions;
+    }
+    return result;
   }
   return content;
 }

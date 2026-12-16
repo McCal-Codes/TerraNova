@@ -7,7 +7,7 @@ import { resolveCompoundHandles } from "@/nodes/shared/resolveCompoundHandles";
 import { getConstraints, OUTPUT_RANGES } from "@/schema/constraints";
 import type { FieldConstraint } from "@/schema/validation";
 import { validateFields } from "@/schema/validation";
-import { isDeprecatedOrLegacyTypeKey, getLegacyReplacement, getDeprecationTier, isPrereleaseTypeKey } from "@/nodes/shared/legacyTypes";
+import { isDeprecatedOrLegacyTypeKey, getLegacyReplacement, getDeprecationTier, isPrereleaseTypeKey, isWorldgenTypeRetired } from "@/nodes/shared/legacyTypes";
 import { nodeTypes } from "@/nodes/index";
 import { hasSchemaNode } from "@/schema/schemaLoader";
 import { getEvalStatus } from "@/utils/densityEvaluator";
@@ -114,6 +114,7 @@ export type GraphDiagnosticCode =
   | "biome-tint-empty-delimiters"
   | "biome-name-missing"
   | "legacy-node"
+  | "retired-worldgen-node"
   | "unknown-node-type"
   | "prop-conditional-lossy-export"
   | "material-block-unknown"
@@ -132,7 +133,8 @@ export type GraphDiagnosticCode =
   | "biome-range-overlap"
   | "biome-range-duplicate-name"
   | "biome-range-missing-file"
-  | "biome-range-unassigned-project-biome";
+  | "biome-range-unassigned-project-biome"
+  | "world-structure-legacy-base-heights";
 
 export interface GraphDiagnostic {
   nodeId: string | null;
@@ -434,7 +436,7 @@ export function analyzeGraph(
     const showIdx = inputHandles.length >= 2;
     for (let idx = 0; idx < inputHandles.length; idx++) {
       const handle = inputHandles[idx];
-      if (connectedHandles.has(handle.id)) continue;
+      if (handle.optional || connectedHandles.has(handle.id)) continue;
       if (
         CURVE_INPUT_HANDLE_IDS.has(handle.id)
         && hasInlineCurveField(fields, "Curve")
@@ -509,7 +511,15 @@ export function analyzeGraph(
   for (const node of nodes) {
     const type = getNodeType(node);
     const nodeTypeKey = node.type ?? type;
-    if (isDeprecatedOrLegacyTypeKey(nodeTypeKey)) {
+    if (isWorldgenTypeRetired(nodeTypeKey, channel)) {
+      const target = channel === "pre-release" ? "Hytale Update 9 prerelease" : "Hytale 0.8.1";
+      diagnostics.push({
+        nodeId: node.id,
+        message: `${type} was retired by ${target}. Review its inputs and rebuild it with supported nodes before deploying this pack.`,
+        severity: "warning",
+        code: "retired-worldgen-node",
+      });
+    } else if (isDeprecatedOrLegacyTypeKey(nodeTypeKey)) {
       const tier = getDeprecationTier(nodeTypeKey);
       const replacement = getLegacyReplacement(nodeTypeKey);
       const preferMsg = replacement ? ` — prefer ${replacement}` : "";
@@ -703,6 +713,8 @@ export function analyzeGraph(
     const issues = validateFields(fields, constraints);
     for (const issue of issues) {
       const constraint = constraints[issue.field];
+      // The connected node is the field's value
+      if (incomingByTarget.get(node.id)?.has(issue.field)) continue;
       if (
         compound
         && (issue.field === "Curves" || issue.field === compound.arrayBase)

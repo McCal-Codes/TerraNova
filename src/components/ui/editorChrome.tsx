@@ -32,15 +32,23 @@ type ToolbarButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   icon?: ReactNode;
 };
 
-export function ToolbarButton({
-  active = false,
-  icon,
-  className = "",
-  children,
-  title,
-  "aria-label": ariaLabel,
-  ...props
-}: ToolbarButtonProps) {
+/** Marks a toolbar button's text so a crowded toolbar can hide it. */
+export const toolbarLabelClass = "tn-toolbar-label";
+/** Put on a toolbar row to hide its button text. */
+export const toolbarCompactClass = "[&_.tn-toolbar-label]:hidden";
+
+export const ToolbarButton = forwardRef<HTMLButtonElement, ToolbarButtonProps>(function ToolbarButton(
+  {
+    active = false,
+    icon,
+    className = "",
+    children,
+    title,
+    "aria-label": ariaLabel,
+    ...props
+  },
+  ref,
+) {
   const base =
     "inline-flex h-7 min-w-0 items-center gap-1.5 rounded-md px-2 text-[11px] font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-tn-accent";
   const resolvedAriaLabel =
@@ -48,6 +56,7 @@ export function ToolbarButton({
 
   return (
     <button
+      ref={ref}
       type="button"
       title={title}
       aria-label={resolvedAriaLabel}
@@ -55,10 +64,11 @@ export function ToolbarButton({
       {...props}
     >
       {icon}
-      {children}
+      {/* A toolbar that is out of room hides these and keeps the icons. */}
+      <span className={toolbarLabelClass}>{children}</span>
     </button>
   );
-}
+});
 
 type ChromeIconButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   active?: boolean;

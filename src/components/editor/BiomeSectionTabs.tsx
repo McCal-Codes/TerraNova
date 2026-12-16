@@ -201,12 +201,12 @@ export function BiomeSectionTabs() {
               </span>
             )}
             {isPropsTab && propMeta && propMeta.Runtime > 0 && (
-              <span className="ml-1 px-1 py-0.5 text-[9px] leading-none rounded bg-white/10 text-tn-text-muted">
+              <span className="ml-1 px-1 py-0.5 text-[10px] leading-none rounded bg-white/10 text-tn-text-muted">
                 Rt{propMeta.Runtime}
               </span>
             )}
             {isPropsTab && isSkipped && (
-              <span className="ml-1 px-1 py-0.5 text-[9px] leading-none rounded bg-amber-500/20 text-amber-300">
+              <span className="ml-1 px-1 py-0.5 text-[10px] leading-none rounded bg-amber-500/20 text-amber-300">
                 skip
               </span>
             )}

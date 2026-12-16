@@ -36,8 +36,6 @@ const CAVE_NOISE_SEED_PATTERN = /^caves?[-_]/i;
 export interface GraphPreviewFeatures {
   /** Compositional caves, legacy CaveDensity, boolean subtract, SDF carve into Min. */
   undergroundCarving: boolean;
-  /** @deprecated Use undergroundCarving — kept for existing call sites. */
-  caveCarving: boolean;
   /** Shipped-style cave module via Imported density (Plains1_Caves_*, etc.). */
   importedCaveModule: boolean;
   /** River map / cliff river density imports (World-River-Map, *River*). */
@@ -187,11 +185,6 @@ export function graphHasUndergroundCarving(nodes: Node[], edges: Edge[]): boolea
   return false;
 }
 
-/** @deprecated Prefer graphHasUndergroundCarving or analyzeGraphPreviewFeatures. */
-export function graphHasCaveCarving(nodes: Node[], edges: Edge[]): boolean {
-  return graphHasUndergroundCarving(nodes, edges);
-}
-
 export function graphHasOverhangEmphasis(nodes: Node[]): boolean {
   return nodes.some((n) => {
     const t = getNodeType(n);
@@ -261,7 +254,6 @@ export function analyzeGraphPreviewFeatures(
 
   return {
     undergroundCarving,
-    caveCarving: undergroundCarving,
     importedCaveModule,
     importedRiverModule,
     overhangEmphasis,

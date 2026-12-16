@@ -1,0 +1,103 @@
+import { describe, expect, it } from "vitest";
+import { writePropColumnBlocks } from "../columnPropHelpers";
+import { normalizeExport, normalizeImport } from "../fileTypeDetection";
+import { graphToJson } from "../graphToJson";
+import { jsonToGraph } from "../jsonToGraph";
+
+type Json = Record<string, unknown>;
+
+/** Open a file as the editor does, then save it without touching anything. */
+function reopen(file: Json) {
+  const { nodes, edges } = jsonToGraph(normalizeImport(structuredClone(file)) as never);
+  return normalizeExport(graphToJson(nodes, edges) as never) as Json;
+}
+
+const FLIPPED = { Solid: "Plant_Vine", SolidBottomUp: true };
+const WET = { Solid: "Plant_Reeds_Arid", Fluid: "Water_Source" };
+const ROTATED = { Solid: "Plant_Vine", SolidRotation: { Yaw: "Ninety", Pitch: "None", Roll: "None" } };
+
+describe("values in the game's files survive opening and saving", () => {
+  it.each([["a fluid", WET], ["an upside-down block", FLIPPED], ["a rotated block", ROTATED]])("%s", (_name, Material) => {
+    const column = reopen({ $NodeId: "Column.Prop-1", Type: "Column", ColumnBlocks: [{ Y: 2, Material }] });
+    expect(column.ColumnBlocks).toMatchObject([{ Y: 2, Material }]);
+
+    const box = reopen({ $NodeId: "Box.Prop-1", Type: "Box", Range: { X: 1, Y: 1, Z: 1 }, Material });
+    expect(box.Material).toMatchObject(Material);
+
+    const set = reopen({ $NodeId: "BlockSet.Pattern-1", Type: "BlockSet", BlockSet: { Inclusive: true, Materials: [{ Solid: "Empty" }, Material] } });
+    expect((set.BlockSet as Json).Materials).toMatchObject([{ Solid: "Empty" }, Material]);
+
+    const constant = reopen({ $NodeId: "ConstantMaterialProvider-1", Type: "Constant", Material });
+    expect(constant.Material).toMatchObject(Material);
+  });
+
+  it("a plain column block still opens as a height and a block name", () => {
+    const opened = normalizeImport({ $NodeId: "Column.Prop-1", Type: "Column", ColumnBlocks: [{ Y: 0, Material: { Solid: "Wood_Sticks", SolidBottomUp: false } }] });
+    expect(opened).toMatchObject({ Height: 0, Material: "Wood_Sticks" });
+  });
+
+  it("editing the only block of a column keeps its fluid", () => {
+    expect(writePropColumnBlocks({ Type: "Column" }, [{ Y: 3, Material: WET }])).toMatchObject({ ColumnBlocks: [{ Y: 3, Material: WET }] });
+    expect(writePropColumnBlocks({ Type: "Column" }, [{ Y: 3, Material: { Solid: "Wood_Sticks" } }])).toMatchObject({ Height: 3, Material: "Wood_Sticks" });
+  });
+
+  it("a mesh keeps its height, seed and scales", () => {
+    const mesh = { Type: "Mesh", Jitter: 0.2, ScaleX: 12, ScaleY: 12, ScaleZ: 30, Seed: "Flowers_2" };
+    const saved = reopen({ $NodeId: "Mesh2D.Positions-1", Type: "Mesh2D", PointsY: 125, PointGenerator: mesh });
+    expect(saved).toMatchObject({ PointsY: 125, PointGenerator: mesh });
+    for (const key of ["Seed", "ScaleY", "ScaleZ", "Resolution", "Jitter"]) expect(saved).not.toHaveProperty(key);
+  });
+
+  it("a mesh that leaves its settings out gets the game's defaults", () => {
+    const saved = reopen({ $NodeId: "Mesh2D.Positions-1", Type: "Mesh2D", PointGenerator: { Type: "Mesh" } });
+    expect(saved.PointGenerator).toMatchObject({ Jitter: 0.35, ScaleX: 40, ScaleY: 40, ScaleZ: 40, Seed: "A" });
+  });
+
+  it("nodes that share an ID stay separate", () => {
+    const prefab = (Path: string) => ({ $NodeId: "Prefab.Prop", Type: "Prefab", WeightedPrefabPaths: [{ Path, Weight: 1 }] });
+    const saved = reopen({ $NodeId: "Union.Prop", Type: "Union", Props: [prefab("Trees/Gum/"), prefab("Trees/Oak/")] });
+    expect(saved.Props).toMatchObject([
+      { WeightedPrefabPaths: [{ Path: "Trees/Gum/" }] },
+      { WeightedPrefabPaths: [{ Path: "Trees/Oak/" }] },
+    ]);
+  });
+
+  it("a graph pass keeps its points", () => {
+    const file = {
+      $NodeId: "Positions.GraphPass-1", Type: "Positions",
+      Positions: { $NodeId: "OffsetPositions-1", Type: "Offset", Offset: { X: 0, Y: 60, Z: 0 }, Positions: { $NodeId: "SquareGrid2d.Positions-1", Type: "SquareGrid2d" } },
+    };
+    const saved = reopen(file);
+    expect(saved.$NodeId).toContain("Positions.GraphPass-");
+    expect(saved.Positions).toMatchObject({ Type: "Offset", Offset: { X: 0, Y: 60, Z: 0 } });
+    expect((saved.Positions as Json).Offset).not.toHaveProperty("Type");
+  });
+
+  it.each([["None", "NONE"], ["Down", "DOWN"], ["Sideways", "NONE"]])("a molding direction of %s is saved as %s", (MoldingDirection, expected) => {
+    const saved = reopen({ $NodeId: "Prefab.Prop-1", Type: "Prefab", WeightedPrefabPaths: [{ Path: "Trees/", Weight: 1 }], MoldingDirection });
+    expect(saved.MoldingDirection).toBe(expected);
+  });
+
+  it.each([
+    ["Constant.Assignments", { Type: "Constant", ExportAs: "Trees", Prop: { Type: "Union", Props: [] } }],
+    ["Weighted.Assignments", { Type: "Weighted", WeightedAssignments: [] }],
+    ["List.Positions", { Type: "List", Positions: [] }],
+    ["Prefab.Prop", { Type: "Prefab", WeightedPrefabPaths: [{ Path: "Trees/", Weight: 1 }] }],
+    ["Cuboid.Prop", { Type: "Cuboid" }],
+    ["Constant.PropDistribution", { Type: "Constant" }],
+  ])("a file holding a %s is saved as one", (kind, file) => {
+    const saved = reopen({ $NodeId: `${kind}-1`, ...file });
+    expect(String(saved.$NodeId)).toMatch(new RegExp(kind.endsWith("Positions") ? "Positions-" : `^${kind}-`));
+    expect(saved.Type).toBe(file.Type);
+    expect(reopen(saved)).toMatchObject({ Type: file.Type });
+  });
+
+  it("nodes inside a vector, tint, scanner or distance curve port are saved as their own kind", () => {
+    const ids = (saved: Json, ...keys: string[]) => keys.map((key) => String(([saved[key]].flat()[0] as Json).$NodeId).split("-")[0]);
+    expect(ids(reopen({ $NodeId: "Mix.TintProvider-1", Type: "Mix", TintA: { Type: "Constant", Color: "#112233" }, TintB: { Type: "Constant", Color: "#445566" } }), "TintA", "TintB"))
+      .toEqual(["Constant.TintProvider", "Constant.TintProvider"]);
+    expect(ids(reopen({ $NodeId: "Queue.Scanner-1", Type: "Queue", Scanners: [{ Type: "Direct" }] }), "Scanners")).toEqual(["Direct.Scanner"]);
+    expect(ids(reopen({ $NodeId: "Cluster.Prop-1", Type: "Cluster", DistanceCurve: { Type: "Manual", Points: [{ In: 0, Out: 1 }] }, WeightedProps: [] }), "DistanceCurve")).toEqual(["ManualCurve"]);
+    expect(ids(reopen({ $NodeId: "Angle.Density-1", Type: "Angle", VectorProvider: { Type: "Cache", VectorProvider: { Type: "Constant", Vector: { X: 0, Y: 1, Z: 0 } } } }), "VectorProvider")).toEqual(["Cache.VectorProvider"]);
+  });
+});

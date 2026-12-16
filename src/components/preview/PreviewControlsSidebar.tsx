@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { chromeIconClass } from "@/components/ui/editorChrome";
+import { PREVIEW_INSPECTOR_RAIL_WIDTH, PREVIEW_INSPECTOR_WIDTH } from "@/utils/previewLayout";
 
 interface PreviewControlsSidebarProps {
   collapsed: boolean;
@@ -18,9 +19,9 @@ export function PreviewControlsSidebar({
 }: PreviewControlsSidebarProps) {
   return (
     <div
-      className={`flex shrink-0 flex-col border-r border-tn-border bg-tn-bg transition-[width] duration-150 ${
-        collapsed ? "w-8" : "w-64"
-      }`}
+      className="flex shrink-0 flex-col border-r border-tn-border bg-tn-bg"
+      style={{ width: collapsed ? PREVIEW_INSPECTOR_RAIL_WIDTH : PREVIEW_INSPECTOR_WIDTH }}
+      role="region"
       aria-label={ariaLabel}
     >
       {collapsed ? (
@@ -33,7 +34,7 @@ export function PreviewControlsSidebar({
         >
           <ChevronRight className={chromeIconClass} strokeWidth={2} aria-hidden />
           <span
-            className="text-[9px] font-medium uppercase tracking-wider [writing-mode:vertical-rl] rotate-180"
+            className="text-[10px] font-medium uppercase tracking-wider [writing-mode:vertical-rl] rotate-180"
             aria-hidden
           >
             Settings

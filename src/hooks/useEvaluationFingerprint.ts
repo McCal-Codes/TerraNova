@@ -16,13 +16,15 @@ export function useEvaluationFingerprint(): string {
   const outputNodeId = useEditorStore((s) => s.outputNodeId);
   const materialConfig = useEditorStore((s) => s.materialConfig);
   const selectedPreviewNodeId = usePreviewStore((s) => s.selectedPreviewNodeId);
+  // Changes what Graph nodes evaluate to, so it belongs in the fingerprint.
+  const approximateCaves = usePreviewStore((s) => s.approximateCaves);
 
   const rootResolution = useMemo(
     () => resolvePreviewRootForEvaluation({ nodes, edges, selectedPreviewNodeId, outputNodeId }),
     [nodes, edges, selectedPreviewNodeId, outputNodeId],
   );
 
-  return useMemo(
+  const fingerprint = useMemo(
     () =>
       computeEvaluationFingerprint({
         nodes,
@@ -35,4 +37,5 @@ export function useEvaluationFingerprint(): string {
       }),
     [nodes, edges, contentFields, worldSeed, materialConfig, rootResolution.nodeId, rootResolution.source],
   );
+  return approximateCaves ? fingerprint : `${fingerprint}|nocaves`;
 }

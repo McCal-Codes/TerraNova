@@ -188,6 +188,8 @@ export const NODE_ID_PREFIX_RULES = {
   prop: (type: string): string =>
     CONCAT_PROP_TYPES.has(type) ? `${type}Prop` : `${type}.Prop`,
   propdistribution: (type: string): string => `${type}.PropDistribution`,
+  graphpass: (type: string): string => `${type}.GraphPass`,
+  vector: (type: string): string => `${type}.VectorProvider`,
   directionality: (type: string): string => `${type}.Directionality`,
   environment: (type: string): string => `${type}.EnvironmentProvider`,
   tint: (type: string): string => `${type}.TintProvider`,
@@ -257,6 +259,9 @@ export const FIELD_TO_CATEGORY: Record<string, string> = {
   Curves: "curve",
   CurveA: "curve",
   CurveB: "curve",
+  DistanceCurve: "curve",
+  AngleCurve: "curve",
+  TwistCurve: "curve",
   Mask: "blockMask",
   Positions: "position",
   PositionProvider: "position",
@@ -264,6 +269,7 @@ export const FIELD_TO_CATEGORY: Record<string, string> = {
   Cluster: "position",
   Scanner: "scanner",
   ChildScanner: "scanner",
+  Scanners: "scanner",
   Prop: "prop",
   Props: "prop",
   PropDistribution: "propdistribution",
@@ -286,6 +292,8 @@ export const FIELD_TO_CATEGORY: Record<string, string> = {
   Directionality: "directionality",
   EnvironmentProvider: "environment",
   TintProvider: "tint",
+  TintA: "tint",
+  TintB: "tint",
   DistanceFunction: "distanceFunction",
   ReturnType: "returnType",
 };
@@ -308,5 +316,5 @@ export const NORMALIZER_FIELDS_EXPORT = {
 
 export const SKIP_FIELD_CATEGORIES = new Set([
   "density", "position", "scanner", "pattern", "prop",
-  "propdistribution",
+  "propdistribution", "graphpass",
 ]);

@@ -7,6 +7,7 @@
 
 import { DEFAULT_WORLD_HEIGHT } from "@/constants";
 import { HYTALE_ARRAY_TO_NAMED } from "./translationMaps";
+import { plainMaterialName } from "./plainMaterial";
 import { getSchemaCategory } from "@/schema/schemaLoader";
 import { AssetCategory } from "@/schema/types";
 
@@ -462,20 +463,15 @@ function reverseColumnPropFields(asset: Record<string, unknown>): Record<string,
     return result;
   }
 
-  if (blocks.length === 1) {
-    const first = blocks[0];
-    result.Height = first.Y ?? 0;
-    const mat = first.Material;
-    if (mat && typeof mat === "object" && "Solid" in (mat as Record<string, unknown>)) {
-      result.Material = (mat as Record<string, unknown>).Solid;
-    } else {
-      result.Material = mat;
-    }
+  const onlyMaterial = blocks.length === 1 ? plainMaterialName(blocks[0].Material) : undefined;
+  if (onlyMaterial !== undefined) {
+    result.Height = blocks[0].Y ?? 0;
+    result.Material = onlyMaterial;
     delete result.ColumnBlocks;
     return result;
   }
 
-  // Multi-block stacks must round-trip as ColumnBlocks (Height/Material only holds one block).
+  // Height/Material only hold one block that is no more than its name.
   result.ColumnBlocks = blocks.map((block) => {
     const { $NodeId: _, ...rest } = block;
     if (rest.Material && typeof rest.Material === "object") {
@@ -495,10 +491,8 @@ function reverseBoxPropFields(asset: Record<string, unknown>): Record<string, un
     result.Size = result.Range;
     delete result.Range;
   }
-  // Unwrap material object
-  if (result.Material && typeof result.Material === "object" && "Solid" in (result.Material as Record<string, unknown>)) {
-    result.Material = (result.Material as Record<string, unknown>).Solid;
-  }
+  result.Material = unwrapMaterial(result.Material);
+  if (result.Material === undefined) delete result.Material;
   return result;
 }
 
@@ -518,15 +512,23 @@ function reversePositionOffsetFields(asset: Record<string, unknown>): Record<str
   return result;
 }
 
+/**
+ * The editor keeps the mesh's settings on the node itself, with one spacing.
+ * The fallbacks are the game's own defaults for a mesh that leaves them out.
+ */
 function reverseMesh2DPositionFields(asset: Record<string, unknown>): Record<string, unknown> {
   const result = { ...asset };
-  if ("PointGenerator" in result && typeof result.PointGenerator === "object") {
+  if (result.PointGenerator && typeof result.PointGenerator === "object") {
     const pg = result.PointGenerator as Record<string, unknown>;
-    result.Resolution = (pg.ScaleX as number) ?? (pg.Spacing as number) ?? 8;
-    result.Jitter = pg.Jitter ?? 0.4;
+    const spacing = pg.ScaleX ?? pg.Spacing ?? 40;
+    result.Resolution = spacing;
+    result.Jitter = pg.Jitter ?? 0.35;
+    if (pg.Seed !== undefined) result.Seed = pg.Seed;
+    for (const axis of ["ScaleY", "ScaleZ"]) {
+      if (pg[axis] !== undefined && pg[axis] !== spacing) result[axis] = pg[axis];
+    }
     delete result.PointGenerator;
   }
-  delete result.PointsY;
   return result;
 }
 
@@ -652,15 +654,7 @@ function stripNodeIds(value: unknown): unknown {
 // ---------------------------------------------------------------------------
 
 function unwrapMaterial(value: unknown): unknown {
-  if (
-    value && typeof value === "object" && !Array.isArray(value) &&
-    "Solid" in (value as Record<string, unknown>) &&
-    !("Type" in (value as Record<string, unknown>))
-  ) {
-    // A block that also carries a fluid is more than its name.
-    return (value as Record<string, unknown>).Fluid ? value : (value as Record<string, unknown>).Solid;
-  }
-  return value;
+  return plainMaterialName(value) ?? value;
 }
 
 // ---------------------------------------------------------------------------

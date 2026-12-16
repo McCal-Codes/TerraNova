@@ -181,6 +181,7 @@ function inferCategory(parentField: string | undefined, type: string, explicitCa
     if (catPrefix === "scanner") return "scanner";
     if (catPrefix === "prop") return "prop";
     if (catPrefix === "propdistribution") return "propdistribution";
+    if (catPrefix === "graphpass") return "graphpass";
     if (catPrefix === "assignment") return "assignment";
     if (catPrefix === "vector") return "vector";
     if (catPrefix === "environment") return "environment";
@@ -471,6 +472,8 @@ function transformPrefabPropFields(asset: Record<string, unknown>): Record<strin
     delete result.Path;
   }
   if (!("MoldingDirection" in result)) result.MoldingDirection = "NONE";
+  // The game reads these in any case ("None" and "NONE" both appear in its files)
+  result.MoldingDirection = String(result.MoldingDirection).toUpperCase();
   // Sanitize invalid MoldingDirection values — V2 only supports NONE|UP|DOWN|NORTH|SOUTH|EAST|WEST
   const VALID_MOLDING_DIRECTIONS = new Set(["NONE", "UP", "DOWN", "NORTH", "SOUTH", "EAST", "WEST"]);
   if (!VALID_MOLDING_DIRECTIONS.has(result.MoldingDirection as string)) {
@@ -663,13 +666,12 @@ function transformMesh2DPositionFields(asset: Record<string, unknown>): Record<s
     Type: "Mesh",
     Jitter: jitter,
     ScaleX: spacing,
-    ScaleY: spacing,
-    ScaleZ: spacing,
-    Seed: "A",
+    ScaleY: result.ScaleY ?? spacing,
+    ScaleZ: result.ScaleZ ?? spacing,
+    Seed: String(result.Seed ?? "A"),
   };
   if (!("PointsY" in result)) result.PointsY = 0;
-  delete result.Resolution;
-  delete result.Jitter;
+  for (const key of ["Resolution", "Jitter", "ScaleY", "ScaleZ", "Seed"]) delete result[key];
   return result;
 }
 
@@ -1483,7 +1485,12 @@ function transformField(parentType: string, field: string, asset: V2Asset, ctx: 
 function convertNode(asset: V2Asset, ctx: TransformContext): Record<string, unknown> {
   const inspectorComment = readInspectorComment(asset as Record<string, unknown>);
   const internalType = stripEditorPrefix(asset.Type);
-  const category = inferCategory(ctx.parentField, asset.Type, ctx.category);
+  const namedCategory = inferCategory(ctx.parentField, asset.Type, ctx.category);
+  // A graph pass shares the name "Positions" with a prop distribution, whose place
+  // says what it is, and with a framework entry, which holds no position provider.
+  const isGraphPass = internalType === "Positions" && namedCategory !== "propdistribution"
+    && !!asset.Positions && typeof asset.Positions === "object" && "Type" in asset.Positions;
+  const category = isGraphPass ? "graphpass" : namedCategory;
 
   // Vector:Constant → Point3D format (Hytale uses { $NodeId: "Point3D-...", X, Y, Z } without Type)
   // Detect by category prefix OR by value shape (for nodes in fields like Range/Offset
@@ -1594,7 +1601,7 @@ function convertNode(asset: V2Asset, ctx: TransformContext): Record<string, unkn
   // "Positions" is also the name of a prop distribution, which has to be
   // converted like any other node, so the category decides as well as the name.
   const FRAMEWORK_TYPES = new Set(["Positions", "DecimalConstants", "DensityConstants"]);
-  if (!asset.Type.includes(":") && category !== "propdistribution" && FRAMEWORK_TYPES.has(hytaleType)) {
+  if (!asset.Type.includes(":") && category !== "propdistribution" && category !== "graphpass" && FRAMEWORK_TYPES.has(hytaleType)) {
     const output: Record<string, unknown> = { Type: hytaleType };
     for (const [key, value] of Object.entries(asset)) {
       if (key === "Type" || key === "_comment") continue;

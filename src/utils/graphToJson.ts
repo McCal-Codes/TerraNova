@@ -6,9 +6,17 @@ export interface V2Asset {
   [key: string]: unknown;
 }
 
+const rootNodeTypes = new WeakMap<object, string>();
+
 /**
- * Build a V2 JSON asset from a single root node, recursively nesting inputs.
+ * The node type ("Prop:Constant") behind the root of a `graphToJson` result. The
+ * asset itself only says "Constant", a name several kinds share, and nothing
+ * around a root tells them apart. Undefined for any other object.
  */
+export function rootNodeType(asset: object): string | undefined {
+  return rootNodeTypes.get(asset);
+}
+
 /**
  * Build a V2 JSON asset tree from a node, recursively nesting inputs.
  *
@@ -214,6 +222,7 @@ export function graphToJson(nodes: Node[], edges: Edge[], rootId?: string): V2As
   // Serialize the primary root tree
   const rootAsset = buildAsset(primaryRoot.id, nodeMap, incomingEdges, ancestors, visited);
   if (!rootAsset) return null;
+  if (primaryRoot.type) rootNodeTypes.set(rootAsset, primaryRoot.type);
 
   // Serialize any disconnected subtrees that weren't visited
   const disconnected: V2Asset[] = [];

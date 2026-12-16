@@ -1,5 +1,6 @@
 import { isHytaleNativeFormat, hytaleToInternal, hytaleToInternalBiome, type ImportMetadata } from "@/utils/hytaleToInternal";
 import { internalToHytale, internalToHytaleBiome } from "@/utils/internalToHytale";
+import { rootNodeType } from "@/utils/graphToJson";
 import { hasOldTerraNovaNaming, migrateAssetTree } from "@/utils/migration";
 import { migrateLegacyPropsAndAtmosphere } from "@/utils/migrateLegacyPropsAndAtmosphere";
 import type { PreservedNodeEditorMetadata } from "@/utils/nodeEditorMetadata";
@@ -207,8 +208,10 @@ export function normalizeExport(
   preservedMetadata?: PreservedNodeEditorMetadata | null,
 ): Record<string, unknown> {
   if ("Type" in content) {
+    const rootType = rootNodeType(content);
     const result = internalToHytale(
-      content as { Type: string; [key: string]: unknown },
+      // "Prop:Constant" tells the exporter which kind of Constant the file holds
+      (rootType?.endsWith(`:${content.Type}`) ? { ...content, Type: rootType } : content) as { Type: string; [key: string]: unknown },
       nodes,
       preservedMetadata,
     );

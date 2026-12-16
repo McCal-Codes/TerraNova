@@ -272,6 +272,10 @@ const NODE_ID_CATEGORIES: Record<string, AssetCategory> = {
   vector: AssetCategory.VectorProvider,
   assignment: AssetCategory.Assignment,
   graphpass: AssetCategory.GraphPass,
+  prop: AssetCategory.Prop,
+  propdistribution: AssetCategory.PropDistribution,
+  environment: AssetCategory.EnvironmentProvider,
+  tint: AssetCategory.TintProvider,
 };
 
 function categoryFromNodeId(asset: V2Asset): AssetCategory | undefined {
@@ -334,6 +338,7 @@ export function jsonToGraph(json: V2Asset, startX = 0, startY = 0, idPrefix = "g
   let localCounter = 0;
   const nodes: Node[] = [];
   const edges: Edge[] = [];
+  const usedIds = new Set<string>();
   const importCategory = rootParentField
     ? ROOT_FIELD_IMPORT_CATEGORY[rootParentField]
     : undefined;
@@ -349,8 +354,11 @@ export function jsonToGraph(json: V2Asset, startX = 0, startY = 0, idPrefix = "g
   function processAsset(asset: V2Asset, x: number, y: number, parentFieldName?: string, category?: AssetCategory): string {
     // Use preserved Hytale $NodeId when available so positions from
     // $NodeEditorMetadata can be matched; fall back to auto-generated ID.
+    // Some of the game's files use one ID for several nodes, which would merge
+    // them into one, so only the first keeps it.
     const hytaleId = (asset as Record<string, unknown>).__hytaleNodeId as string | undefined;
-    const nodeId = hytaleId ?? nextId();
+    const nodeId = hytaleId && !usedIds.has(hytaleId) ? hytaleId : nextId();
+    usedIds.add(nodeId);
     const fields: Record<string, unknown> = {};
     let childIndex = 0;
     const rawType = asset.Type ?? "unknown";

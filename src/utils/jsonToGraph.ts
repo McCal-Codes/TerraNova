@@ -44,7 +44,7 @@ interface GraphResult {
 }
 
 /**
- * Migration map for renamed handles (compound inputs refactor).
+ * Migration map for renamed handles.
  * Maps nodeType → { oldHandleId → newHandleId }.
  */
 const HANDLE_MIGRATION: Record<string, Record<string, string>> = {
@@ -55,6 +55,8 @@ const HANDLE_MIGRATION: Record<string, Record<string, string>> = {
   // V2 uses singular "Material" field; registry expects "Materials[0]"
   "Material:SimpleHorizontal":  { Material: "Materials[0]" },
   "Material:Striped":           { Material: "Materials[0]" },
+  // Saved under the editor's own name up to 0.1.8-alpha.6; the game reads "Density"
+  "Vector:DensityGradient":     { DensityFunction: "Density" },
 };
 
 function migrateHandle(nodeType: string, rawType: string, handle: string): string {

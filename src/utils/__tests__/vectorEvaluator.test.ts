@@ -83,3 +83,14 @@ describe("ScalarMultiplier vector provider", () => {
       .toEqual(ZERO_VEC3);
   });
 });
+
+describe("DensityGradient vector provider", () => {
+  it("follows the density connected to its port", () => {
+    const g = graph({ d: { type: "DensityGradient" }, s: { type: "Density" } }, { d: { Density: "s" } });
+    const slope = (_id: string, x: number, y: number) => 3 * x - 2 * y;
+    const v = evaluateVectorProvider("d", 5, 5, 5, g.nodeById, g.inputEdges, slope);
+    expect(v.x).toBeCloseTo(3);
+    expect(v.y).toBeCloseTo(-2);
+    expect(v.z).toBeCloseTo(0);
+  });
+});

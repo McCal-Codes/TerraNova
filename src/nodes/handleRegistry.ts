@@ -411,7 +411,7 @@ const HANDLE_OVERRIDES: Record<string, HandleDef[]> = {
 
   "Vector:Constant": [vectorOutput()],
   "Vector:Imported": [vectorOutput()],
-  "Vector:DensityGradient": [densityInput("DensityFunction", "Density"), vectorOutput()],
+  "Vector:DensityGradient": [densityInput("Density", "Density"), vectorOutput()],
   "Vector:Cache": [vectorInput("VectorProvider", "Vector"), vectorOutput()],
   "Vector:Exported": [vectorInput("Input", "Input"), vectorOutput()],
 

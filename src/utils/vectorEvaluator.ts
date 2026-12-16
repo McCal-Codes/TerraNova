@@ -91,7 +91,7 @@ export function evaluateVectorProvider(
 
     case "DensityGradient": {
       // Compute the gradient of a connected density function via finite differences
-      const densityNodeId = inputs.get("DensityFunction") ?? inputs.get("Input");
+      const densityNodeId = inputs.get("Density") ?? inputs.get("Input");
       if (!densityNodeId) return { x: 0, y: 1, z: 0 };
 
       const eps = 0.01;

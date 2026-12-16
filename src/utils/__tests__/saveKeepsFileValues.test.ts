@@ -252,6 +252,21 @@ describe("values other fields stood in for", () => {
     expect((out.VectorProvider as { Vector: unknown }).Vector).toMatchObject({ Type: "Constant", Vector: { X: 0, Y: 30, Z: -15 } });
   });
 
+  // The second name is what TerraNova wrote before; those files still have to open.
+  it.each(["Density", "DensityFunction"])("connects and saves the density of a gradient vector stored as %s", (name) => {
+    const { nodes, edges } = jsonToGraph(normalizeImport({
+      Type: "Angle",
+      VectorProvider: { Type: "DensityGradient", SampleDistance: 2, [name]: noise },
+    }) as Parameters<typeof jsonToGraph>[0]);
+    const gradient = nodes.find((node) => node.type === "Vector:DensityGradient")!;
+    const ports = HANDLE_REGISTRY["Vector:DensityGradient"].filter((port) => port.type === "target").map((port) => port.id);
+    expect(edges.filter((edge) => edge.target === gradient.id).map((edge) => edge.targetHandle)).toEqual(ports);
+
+    const provider = normalizeExport(graphToJson(nodes, edges)!).VectorProvider;
+    expect(provider).toMatchObject({ Type: "DensityGradient", SampleDistance: 2, Density: { Type: "SimplexNoise2D" } });
+    expect(provider).not.toHaveProperty("DensityFunction");
+  });
+
   it("reads the first input of a node that has too many, and keeps the rest", () => {
     const inputs = [1, 2, 3].map((Value) => ({ Type: "Constant", Value }));
     const out = saved({ Type: "Inverter", Inputs: inputs });

@@ -1,5 +1,6 @@
 import { memo, useMemo } from "react";
 import { BaseNode, type TypedNodeProps } from "@/nodes/shared/BaseNode";
+import { getHandles } from "@/nodes/handleRegistry";
 import { AssetCategory } from "@/schema/types";
 import { curveInput, curveOutput } from "@/nodes/shared/handles";
 import { CurveCanvas } from "@/components/properties/CurveCanvas";
@@ -148,7 +149,7 @@ export const InverterCurveNode = memo(function InverterCurveNode(props: TypedNod
     <BaseNode
       {...props}
       category={AssetCategory.Curve}
-      handles={HANDLES_CURVE_IN_OUT}
+      handles={getHandles("Curve:Inverter")}
     >
       <div className="text-tn-text-muted text-center py-1">1 − x</div>
       <CurveMiniPreview typeName="Inverter" fields={{}} />
@@ -161,7 +162,7 @@ export const NotCurveNode = memo(function NotCurveNode(props: TypedNodeProps) {
     <BaseNode
       {...props}
       category={AssetCategory.Curve}
-      handles={HANDLES_CURVE_IN_OUT}
+      handles={getHandles("Curve:Not")}
     >
       <div className="text-tn-text-muted text-center py-1">NOT</div>
     </BaseNode>
@@ -174,7 +175,7 @@ export const ClampCurveNode = memo(function ClampCurveNode(props: TypedNodeProps
     <BaseNode
       {...props}
       category={AssetCategory.Curve}
-      handles={HANDLES_CURVE_IN_OUT}
+      handles={getHandles("Curve:Clamp")}
     >
       <SchemaFields typeKey={data.type} fields={data.fields} />
       <CurveMiniPreview typeName="Clamp" fields={data.fields} />
@@ -249,7 +250,7 @@ export const ExportedCurveNode = memo(function ExportedCurveNode(props: TypedNod
 
 export const FloorCurveNode = memo(function FloorCurveNode(props: TypedNodeProps) {
   return (
-    <BaseNode {...props} category={AssetCategory.Curve} handles={HANDLES_CURVE_IN_OUT}>
+    <BaseNode {...props} category={AssetCategory.Curve} handles={getHandles("Curve:Floor")}>
       <div className="text-tn-text-muted text-center py-1">floor(x)</div>
     </BaseNode>
   );
@@ -257,7 +258,7 @@ export const FloorCurveNode = memo(function FloorCurveNode(props: TypedNodeProps
 
 export const CeilingCurveNode = memo(function CeilingCurveNode(props: TypedNodeProps) {
   return (
-    <BaseNode {...props} category={AssetCategory.Curve} handles={HANDLES_CURVE_IN_OUT}>
+    <BaseNode {...props} category={AssetCategory.Curve} handles={getHandles("Curve:Ceiling")}>
       <div className="text-tn-text-muted text-center py-1">ceil(x)</div>
     </BaseNode>
   );
@@ -266,7 +267,7 @@ export const CeilingCurveNode = memo(function CeilingCurveNode(props: TypedNodeP
 export const SmoothFloorCurveNode = memo(function SmoothFloorCurveNode(props: TypedNodeProps) {
   const data = props.data;
   return (
-    <BaseNode {...props} category={AssetCategory.Curve} handles={HANDLES_CURVE_IN_OUT}>
+    <BaseNode {...props} category={AssetCategory.Curve} handles={getHandles("Curve:SmoothFloor")}>
       <SchemaFields typeKey={data.type} fields={data.fields} />
     </BaseNode>
   );
@@ -275,7 +276,7 @@ export const SmoothFloorCurveNode = memo(function SmoothFloorCurveNode(props: Ty
 export const SmoothCeilingCurveNode = memo(function SmoothCeilingCurveNode(props: TypedNodeProps) {
   const data = props.data;
   return (
-    <BaseNode {...props} category={AssetCategory.Curve} handles={HANDLES_CURVE_IN_OUT}>
+    <BaseNode {...props} category={AssetCategory.Curve} handles={getHandles("Curve:SmoothCeiling")}>
       <SchemaFields typeKey={data.type} fields={data.fields} />
     </BaseNode>
   );
@@ -284,7 +285,7 @@ export const SmoothCeilingCurveNode = memo(function SmoothCeilingCurveNode(props
 export const SmoothClampCurveNode = memo(function SmoothClampCurveNode(props: TypedNodeProps) {
   const data = props.data;
   return (
-    <BaseNode {...props} category={AssetCategory.Curve} handles={HANDLES_CURVE_IN_OUT}>
+    <BaseNode {...props} category={AssetCategory.Curve} handles={getHandles("Curve:SmoothClamp")}>
       <SchemaFields typeKey={data.type} fields={data.fields} />
     </BaseNode>
   );

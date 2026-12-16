@@ -1,6 +1,8 @@
 import type { Node, Edge } from "@xyflow/react";
 import bundleJson from "@/data/terranova-bundle.json";
+import { inferCategoryFromNodeId } from "./hytaleToInternal";
 import { HYTALE_ARRAY_TO_NAMED } from "./translationMaps";
+import { findHandleDef, getHandles, HANDLE_REGISTRY } from "@/nodes/handleRegistry";
 import { getSchemaCategory } from "@/schema/schemaLoader";
 import {
   BUNDLE_CATEGORY_TO_ASSET,
@@ -43,6 +45,10 @@ interface GraphResult {
   edges: Edge[];
 }
 
+function forTypes(prefix: string, types: string[], renames: Record<string, string>): Record<string, Record<string, string>> {
+  return Object.fromEntries(types.map((type) => [`${prefix}:${type}`, renames]));
+}
+
 /**
  * Migration map for renamed handles.
  * Maps nodeType → { oldHandleId → newHandleId }.
@@ -52,10 +58,23 @@ const HANDLE_MIGRATION: Record<string, Record<string, string>> = {
   "Curve:Blend":                { InputA: "Inputs[0]", InputB: "Inputs[1]" },
   "Material:NoiseSelectorMaterial": { InputA: "Inputs[0]", InputB: "Inputs[1]" },
   "Material:NoiseSelector":     { InputA: "Inputs[0]", InputB: "Inputs[1]" },
-  // V2 uses singular "Material" field; registry expects "Materials[0]"
-  "Material:SimpleHorizontal":  { Material: "Materials[0]" },
-  "Material:Striped":           { Material: "Materials[0]" },
-  // Saved under the editor's own names up to 0.1.8-alpha.6; the game reads the new ones
+  ...forTypes("Material", ["SimpleHorizontal", "Striped"], { "Materials[0]": "Material" }),
+  // Saved under the editor's own names up to 0.1.8-alpha.6; the game reads the new ones.
+  // A name without an index also covers that list: "Providers" moves "Providers[2]".
+  ...forTypes("Curve", ["Inverter", "Not", "Clamp", "Floor", "Ceiling", "SmoothFloor", "SmoothCeiling", "SmoothClamp"], { Input: "Curve" }),
+  ...forTypes("Curve", ["Multiplier", "Sum", "Min", "Max"], { Inputs: "Curves" }),
+  ...forTypes("Curve", ["SmoothMin", "SmoothMax"], { "Inputs[0]": "CurveA", "Inputs[1]": "CurveB" }),
+  ...forTypes("Position", ["SimpleHorizontal", "Occurrence", "Offset", "Cache", "FieldFunction", "BaseHeight", "Anchor", "Bound"], { PositionProvider: "Positions" }),
+  "Position:Union":             { Providers: "Positions" },
+  "Pattern:Floor":              { SubPattern: "Floor" },
+  "Pattern:Ceiling":            { SubPattern: "Ceiling" },
+  "Pattern:Wall":               { SubPattern: "Wall" },
+  ...forTypes("Pattern", ["Offset", "Not"], { SubPattern: "Pattern" }),
+  "Pattern:Surface":            { Floor: "Surface", Ceiling: "Medium" },
+  ...forTypes("Material", ["DownwardDepth", "UpwardDepth", "DownwardSpace", "UpwardSpace"], { Input: "Material" }),
+  "Prop:Offset":                { Input: "Prop" },
+  "Prop:Mask":                  { BlockMask: "Mask" },
+  "Directionality:Pattern":     { Pattern: "NorthPattern" },
   "Vector:DensityGradient":     { DensityFunction: "Density" },
   "Vector:Cache":               { VectorProvider: "Vector" },
   "Vector:Exported":            { Input: "VectorProvider" },
@@ -63,9 +82,10 @@ const HANDLE_MIGRATION: Record<string, Record<string, string>> = {
 };
 
 function migrateHandle(nodeType: string, rawType: string, handle: string): string {
-  return HANDLE_MIGRATION[nodeType]?.[handle]
-    ?? HANDLE_MIGRATION[rawType]?.[handle]
-    ?? handle;
+  const renamed = (name: string) => HANDLE_MIGRATION[nodeType]?.[name] ?? HANDLE_MIGRATION[rawType]?.[name];
+  const [, list, index] = /^(.+)(\[\d+\])$/.exec(handle) ?? [];
+  const newList = list && renamed(list);
+  return renamed(handle) ?? (newList ? `${newList}${index}` : handle);
 }
 
 /** Fields that are known to contain nested V2 assets (density functions, etc.) */
@@ -163,6 +183,7 @@ const ROOT_FIELD_IMPORT_CATEGORY: Record<string, ImportGraphCategory> = {
   Positions: "position",
   Assignments: "assignment",
   Terrain: "density",
+  Density: "density",
 };
 
 const MATERIAL_NESTED_FIELDS = new Set([
@@ -240,6 +261,53 @@ export function resolveImportNodeType(
   return assetType;
 }
 
+/** What the game's own node id says a node is ("Sum.Density-…"), for the kinds that share type names. */
+const NODE_ID_CATEGORIES: Record<string, AssetCategory> = {
+  density: AssetCategory.Density,
+  curve: AssetCategory.Curve,
+  material: AssetCategory.MaterialProvider,
+  pattern: AssetCategory.Pattern,
+  position: AssetCategory.PositionProvider,
+  scanner: AssetCategory.Scanner,
+  vector: AssetCategory.VectorProvider,
+  assignment: AssetCategory.Assignment,
+};
+
+function categoryFromNodeId(asset: V2Asset): AssetCategory | undefined {
+  const nodeId = asset.__hytaleNodeId;
+  return typeof nodeId === "string" ? NODE_ID_CATEGORIES[inferCategoryFromNodeId(nodeId) ?? ""] : undefined;
+}
+
+/** When nothing says what it is, a name shared with a curve is a density unless it holds curves. */
+function likelyCategory(asset: V2Asset, parentFieldName?: string): AssetCategory | undefined {
+  return !(parentFieldName && FIELD_CATEGORY_PREFIX[parentFieldName])
+    && isDensityType(asset.Type)
+    && editorPrefixFromBareBundleType(asset.Type!) === "Curve"
+    && !["Curve", "Curves", "CurveA"].some((key) => key in asset)
+    ? AssetCategory.Density
+    : undefined;
+}
+
+function isDensityType(assetType = ""): boolean {
+  return getHandles(assetType).some((handle) => handle.type === "source" && handle.category === AssetCategory.Density);
+}
+
+/**
+ * The node type an asset has in a place that takes `category`, or null when that
+ * does not settle it. Many types share a name across kinds ("Sum" is a density and
+ * a curve), so what the parent's port takes is the only sure answer.
+ */
+function typeForCategory(assetType: string, category: AssetCategory | undefined): string | null {
+  if (!category || assetType.includes(":")) return null;
+  if (category === AssetCategory.Density) return assetType;
+  // Thicknesses connect like materials but are a kind of their own, and "Mix" is only ever a density
+  if (category === AssetCategory.MaterialProvider && assetType.endsWith("Thickness")) return null;
+  if (category === AssetCategory.Curve && assetType === "Mix") return assetType;
+  const prefix = SCHEMA_CATEGORY_PREFIX[category];
+  const typeKey = `${prefix}:${assetType}`;
+  return prefix && typeKey in HANDLE_REGISTRY ? typeKey : null;
+}
+
 /**
  * Convert a V2 JSON asset into React Flow nodes and edges.
  * Nested assets become separate nodes connected by edges.
@@ -252,11 +320,15 @@ export function jsonToGraph(json: V2Asset, startX = 0, startY = 0, idPrefix = "g
     ? ROOT_FIELD_IMPORT_CATEGORY[rootParentField]
     : undefined;
 
+  function rootCategory(asset: V2Asset): AssetCategory | undefined {
+    return importCategory === "density" && isDensityType(asset.Type) ? AssetCategory.Density : undefined;
+  }
+
   function nextId(): string {
     return `${idPrefix}_${++localCounter}`;
   }
 
-  function processAsset(asset: V2Asset, x: number, y: number, parentFieldName?: string): string {
+  function processAsset(asset: V2Asset, x: number, y: number, parentFieldName?: string, category?: AssetCategory): string {
     // Use preserved Hytale $NodeId when available so positions from
     // $NodeEditorMetadata can be matched; fall back to auto-generated ID.
     const hytaleId = (asset as Record<string, unknown>).__hytaleNodeId as string | undefined;
@@ -275,7 +347,7 @@ export function jsonToGraph(json: V2Asset, startX = 0, startY = 0, idPrefix = "g
       "x" in (asset.Value as Record<string, unknown>);
     const nodeType = isVectorValue
       ? "Vector:Constant"
-      : resolveImportNodeType(rawType, parentFieldName, importCategory);
+      : typeForCategory(rawType, category ?? categoryFromNodeId(asset) ?? likelyCategory(asset, parentFieldName)) ?? resolveImportNodeType(rawType, parentFieldName, importCategory);
 
     for (const [key, value] of Object.entries(asset)) {
       if (key === "Type" || key === "__hytaleNodeId") continue;
@@ -283,7 +355,8 @@ export function jsonToGraph(json: V2Asset, startX = 0, startY = 0, idPrefix = "g
       // Restore disconnected subtrees as independent roots (no edge to parent)
       if (key === "$DisconnectedTrees" && Array.isArray(value)) {
         for (let i = 0; i < value.length; i++) {
-          processAsset(value[i] as V2Asset, x + 400, y + i * 300);
+          const tree = value[i] as V2Asset;
+          processAsset(tree, x + 400, y + i * 300, undefined, rootCategory(tree));
         }
         continue;
       }
@@ -295,13 +368,14 @@ export function jsonToGraph(json: V2Asset, startX = 0, startY = 0, idPrefix = "g
         !Array.isArray(value) &&
         "Type" in (value as Record<string, unknown>)
       ) {
-        const childId = processAsset(value as V2Asset, x - 300, y + childIndex * 150, key);
+        const targetHandle = migrateHandle(nodeType, rawType, key);
+        const childId = processAsset(value as V2Asset, x - 300, y + childIndex * 150, targetHandle.replace(/\[\d+\]$/, ""), findHandleDef(nodeType, targetHandle)?.category);
         edges.push({
           id: `edge_${childId}_${nodeId}`,
           source: childId,
           sourceHandle: "output",
           target: nodeId,
-          targetHandle: migrateHandle(nodeType, rawType, key),
+          targetHandle,
         });
         childIndex++;
       } else if (
@@ -316,7 +390,7 @@ export function jsonToGraph(json: V2Asset, startX = 0, startY = 0, idPrefix = "g
         // decides whether to keep `Inputs` as an array, and this decides the
         // edge handles. Both must agree, so the keyed-MultiMix exemption is
         // repeated here — object-shaped Keys with a DensityIndex mean the
-        // inputs are positional and must not be squeezed into three names.
+        // inputs are positional: the densities in order, then the selector.
         const keys = (asset as Record<string, unknown>).Keys;
         const hasKeyedInputs =
           Array.isArray(keys)
@@ -324,13 +398,15 @@ export function jsonToGraph(json: V2Asset, startX = 0, startY = 0, idPrefix = "g
           && typeof keys[0] === "object"
           && keys[0] !== null
           && "DensityIndex" in (keys[0] as object);
+        // The names belong to density types; a curve can share one ("Inverter").
         const namedHandles =
-          key === "Inputs" && !hasKeyedInputs ? HYTALE_ARRAY_TO_NAMED[rawType] : undefined;
+          key === "Inputs" && !hasKeyedInputs && !nodeType.startsWith("Curve:") ? HYTALE_ARRAY_TO_NAMED[rawType] : undefined;
         for (let i = 0; i < value.length; i++) {
-          const childId = processAsset(value[i] as V2Asset, x - 300, y + childIndex * 150, key);
-          const targetHandle = (namedHandles && i < namedHandles.length)
-            ? namedHandles[i]
-            : `${key}[${i}]`;
+          const fileHandle = hasKeyedInputs && key === "Inputs"
+            ? (i === value.length - 1 ? "Selector" : `Densities[${i}]`)
+            : namedHandles?.[i] ?? `${key}[${i}]`;
+          const targetHandle = migrateHandle(nodeType, rawType, fileHandle);
+          const childId = processAsset(value[i] as V2Asset, x - 300, y + childIndex * 150, targetHandle.replace(/\[\d+\]$/, ""), findHandleDef(nodeType, targetHandle)?.category);
           edges.push({
             id: `edge_${childId}_${nodeId}`,
             source: childId,
@@ -358,6 +434,6 @@ export function jsonToGraph(json: V2Asset, startX = 0, startY = 0, idPrefix = "g
     return nodeId;
   }
 
-  processAsset(json, startX, startY, rootParentField);
+  processAsset(json, startX, startY, rootParentField, rootCategory(json));
   return { nodes, edges };
 }

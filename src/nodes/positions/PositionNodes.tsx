@@ -8,13 +8,14 @@ import { useCompoundHandles } from "@/hooks/useCompoundHandles";
 
 // ── Hoisted handle arrays ───────────────────────────────────────────────
 const POSITION_OUTPUT_HANDLES = [positionOutput()];
-const POSITION_PASSTHROUGH_HANDLES = [positionInput("PositionProvider", "Positions"), positionOutput()];
+const POSITION_PASSTHROUGH_HANDLES = [positionInput("Positions", "Positions"), positionOutput()];
+const SURFACE_PROJECTION_HANDLES = [positionInput("PositionProvider", "Positions"), positionOutput()];
 const SCALER_HANDLES = [positionInput("Positions", "Positions"), vectorInput("Scale", "Scale"), positionOutput()];
 const JITTER_HANDLES = [positionInput("Positions", "Positions"), positionOutput()];
 const CLUSTERS_HANDLES = [positionInput("Distributor", "Distributor"), positionInput("Cluster", "Cluster"), positionOutput()];
 const FIELD_FUNCTION_POSITION_HANDLES = [
   densityInput("FieldFunction", "Field Fn"),
-  positionInput("PositionProvider", "Positions"),
+  positionInput("Positions", "Positions"),
   positionOutput(),
 ];
 const CONDITIONAL_POSITION_HANDLES = [
@@ -174,7 +175,7 @@ export const SurfaceProjectionPositionNode = memo(function SurfaceProjectionPosi
     <BaseNode
       {...props}
       category={AssetCategory.PositionProvider}
-      handles={POSITION_PASSTHROUGH_HANDLES}
+      handles={SURFACE_PROJECTION_HANDLES}
     >
       <div className="text-tn-text-muted text-center py-1">Surface projection</div>
     </BaseNode>

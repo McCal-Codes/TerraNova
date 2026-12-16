@@ -103,8 +103,8 @@ describe("MultiMix — import wiring", () => {
     // The keyed form must NOT be squeezed into InputA/InputB/Factor: doing so
     // drops the fourth input (the selector) entirely.
     expect(asset.InputA, "keyed MultiMix must not use named handles").toBeUndefined();
-    expect(Array.isArray(asset.Inputs)).toBe(true);
-    expect((asset.Inputs as unknown[]).length).toBe(4);
+    expect(asset.Densities as unknown[]).toHaveLength(3);
+    expect(asset.Selector).toBeDefined();
   });
 
   it("still uses named handles for the BlendCurve-shaped form", async () => {
@@ -149,7 +149,7 @@ describe("MultiMix — real shipped asset wiring", () => {
       .filter((e) => e.target === mm!.id)
       .map((e) => e.targetHandle)
       .sort();
-    expect(handles).toEqual(["Inputs[0]", "Inputs[1]", "Inputs[2]", "Inputs[3]"]);
+    expect(handles).toEqual(["Densities[0]", "Densities[1]", "Densities[2]", "Selector"]);
   });
 });
 

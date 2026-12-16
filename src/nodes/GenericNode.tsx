@@ -13,7 +13,7 @@ import {
 } from "@/nodes/shared/nodeLayout";
 import { INPUT_HANDLE_COLOR, getHandleColor, type HandleDef } from "@/nodes/shared/handles";
 import { useSettingsStore } from "@/stores/settingsStore";
-import { getHandles } from "@/nodes/handleRegistry";
+import { useCompoundHandles } from "@/hooks/useCompoundHandles";
 import { AssetCategory } from "@/schema/types";
 
 /**
@@ -32,7 +32,9 @@ export const GenericNode = memo(function GenericNode({ selected, id, ...props }:
 
   // Pick a header color based on type name hash (deterministic)
   const headerColor = getTypeColor(typeName);
-  const schemaHandles = useMemo(() => getHandles(typeName), [typeName]);
+  // The full kind ("PropDistribution:Union"): the short name can be another kind's, with other ports
+  const typeKey = props.type && props.type !== "default" ? props.type : typeName;
+  const schemaHandles = useCompoundHandles(id, typeKey);
   const schemaTargetHandles = useMemo(
     () => schemaHandles.filter((handle) => handle.type === "target"),
     [schemaHandles],
@@ -81,7 +83,7 @@ export const GenericNode = memo(function GenericNode({ selected, id, ...props }:
   const sourceHandles: HandleDef[] = schemaSourceHandles.length > 0
     ? schemaSourceHandles
     : [{ id: "output", label: "Output", type: "source" as const, category: targetHandles[0]?.category ?? AssetCategory.Density }];
-  const showFallbackInput = targetHandles.length === 0;
+  const showFallbackInput = targetHandles.length === 0 && schemaHandles.length === 0;
   const inputCount = targetHandles.length || (showFallbackInput ? 1 : 0);
   const outputCount = sourceHandles.length;
   const showInputIndex = targetHandles.length >= 2;
@@ -139,8 +141,8 @@ export const GenericNode = memo(function GenericNode({ selected, id, ...props }:
               />
               {(isPortLabelSignificant(label) || showInputIndex) && (
                 <div
-                  className={`absolute ${inSide}-4 text-tn-text-muted text-[10px]`}
-                  style={{ top: handleTop(row), transform: "translateY(-50%)" }}
+                  className="absolute text-tn-text-muted text-[11px] whitespace-nowrap"
+                  style={{ top: handleTop(row), [inSide]: 18, transform: "translateY(-50%)" }}
                 >
                   {showInputIndex
                     ? isPortLabelSignificant(label) ? `[${i}] ${label}` : `[${i}]`
@@ -184,8 +186,8 @@ export const GenericNode = memo(function GenericNode({ selected, id, ...props }:
               />
               {(isPortLabelSignificant(label) || showOutputIndex) && (
                 <div
-                  className={`absolute ${outSide}-4 text-tn-text-muted text-[10px]`}
-                  style={{ top: handleTop(row), transform: "translateY(-50%)" }}
+                  className="absolute text-tn-text-muted text-[11px] whitespace-nowrap"
+                  style={{ top: handleTop(row), [outSide]: 18, transform: "translateY(-50%)" }}
                 >
                   {showOutputIndex
                     ? isPortLabelSignificant(label) ? `[${i}] ${label}` : `[${i}]`

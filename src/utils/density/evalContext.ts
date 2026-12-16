@@ -157,8 +157,21 @@ function isSkipped(node: Node | undefined): boolean {
   return (node?.data as { fields?: Record<string, unknown> } | undefined)?.fields?.Skip === true;
 }
 
-/** The same inputs with the skipped ones gone and the later ones moved up. */
+/**
+ * The same inputs with the skipped ones gone and the later ones moved up. A MultiMix's
+ * densities and selector are one list in the file, so the last one left is the selector.
+ */
 function withoutSkippedInputs(inputs: Map<string, string>, nodeById: Map<string, Node>): Map<string, string> {
+  const densities = [...inputs.keys()].filter((handle) => /^Densities\[\d+\]$/.test(handle))
+    .sort((a, b) => Number(a.slice(10, -1)) - Number(b.slice(10, -1)));
+  if (densities.length > 0 && inputs.has("Selector")) {
+    const order = [...densities, "Selector"].map((handle) => inputs.get(handle)!);
+    const left = order.filter((source) => !isSkipped(nodeById.get(source)));
+    if (left.length === order.length) return inputs;
+    const selector = left.pop();
+    const moved = new Map(left.map((source, index): [string, string] => [`Densities[${index}]`, source]));
+    return selector ? moved.set("Selector", selector) : moved;
+  }
   const kept = new Map<string, string>();
   const listed: { index: number; source: string }[] = [];
   for (const [handle, source] of inputs) {

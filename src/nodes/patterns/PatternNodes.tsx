@@ -1,19 +1,14 @@
 import { memo } from "react";
 import { BaseNode, type TypedNodeProps } from "@/nodes/shared/BaseNode";
+import { getHandles } from "@/nodes/handleRegistry";
 import { AssetCategory } from "@/schema/types";
 import { patternInput, patternOutput, densityInput } from "@/nodes/shared/handles";
 import { SchemaFields } from "@/nodes/shared/SchemaFields";
 import { useCompoundHandles } from "@/hooks/useCompoundHandles";
 
 // ── Hoisted handle arrays ───────────────────────────────────────────────
-const PATTERN_PASSTHROUGH_HANDLES = [patternInput("SubPattern", "Pattern"), patternOutput()];
 const PATTERN_OUTPUT_HANDLES = [patternOutput()];
 const PATTERN_FIELD_FUNCTION_HANDLES = [densityInput("FieldFunction", "Field Fn"), patternOutput()];
-const SURFACE_PATTERN_HANDLES = [
-  patternInput("Floor", "Floor"),
-  patternInput("Ceiling", "Ceiling"),
-  patternOutput(),
-];
 const CONDITIONAL_PATTERN_HANDLES = [
   densityInput("Condition", "Condition"),
   patternInput("TrueInput", "True"),
@@ -34,7 +29,7 @@ export const FloorPatternNode = memo(function FloorPatternNode(props: TypedNodeP
     <BaseNode
       {...props}
       category={AssetCategory.Pattern}
-      handles={PATTERN_PASSTHROUGH_HANDLES}
+      handles={getHandles("Pattern:Floor")}
     >
       <SchemaFields typeKey={data.type} fields={data.fields} />
     </BaseNode>
@@ -47,7 +42,7 @@ export const CeilingPatternNode = memo(function CeilingPatternNode(props: TypedN
     <BaseNode
       {...props}
       category={AssetCategory.Pattern}
-      handles={PATTERN_PASSTHROUGH_HANDLES}
+      handles={getHandles("Pattern:Ceiling")}
     >
       <SchemaFields typeKey={data.type} fields={data.fields} />
     </BaseNode>
@@ -59,7 +54,7 @@ export const WallPatternNode = memo(function WallPatternNode(props: TypedNodePro
     <BaseNode
       {...props}
       category={AssetCategory.Pattern}
-      handles={PATTERN_PASSTHROUGH_HANDLES}
+      handles={getHandles("Pattern:Wall")}
     >
       <div className="text-tn-text-muted text-center py-1">Wall pattern</div>
     </BaseNode>
@@ -71,7 +66,7 @@ export const SurfacePatternNode = memo(function SurfacePatternNode(props: TypedN
     <BaseNode
       {...props}
       category={AssetCategory.Pattern}
-      handles={SURFACE_PATTERN_HANDLES}
+      handles={getHandles("Pattern:Surface")}
     >
       <div className="text-tn-text-muted text-center py-1">Surface</div>
     </BaseNode>
@@ -88,12 +83,11 @@ export const BlockTypePatternNode = memo(function BlockTypePatternNode(props: Ty
 });
 
 export const BlockSetPatternNode = memo(function BlockSetPatternNode(props: TypedNodeProps) {
-  const handles = useCompoundHandles(props.id, "Pattern:BlockSet");
   return (
     <BaseNode
       {...props}
       category={AssetCategory.Pattern}
-      handles={handles}
+      handles={PATTERN_OUTPUT_HANDLES}
     >
       <div className="text-tn-text-muted text-center py-1">Block set</div>
     </BaseNode>
@@ -115,7 +109,7 @@ export const OffsetPatternNode = memo(function OffsetPatternNode(props: TypedNod
     <BaseNode
       {...props}
       category={AssetCategory.Pattern}
-      handles={PATTERN_PASSTHROUGH_HANDLES}
+      handles={getHandles("Pattern:Offset")}
     >
       <SchemaFields typeKey={data.type} fields={data.fields} />
     </BaseNode>
@@ -232,7 +226,7 @@ export const OrPatternNode = memo(function OrPatternNode(props: TypedNodeProps) 
 
 export const NotPatternNode = memo(function NotPatternNode(props: TypedNodeProps) {
   return (
-    <BaseNode {...props} category={AssetCategory.Pattern} handles={PATTERN_PASSTHROUGH_HANDLES}>
+    <BaseNode {...props} category={AssetCategory.Pattern} handles={getHandles("Pattern:Not")}>
       <div className="text-tn-text-muted text-center py-1">NOT</div>
     </BaseNode>
   );

@@ -436,7 +436,7 @@ export function analyzeGraph(
     const showIdx = inputHandles.length >= 2;
     for (let idx = 0; idx < inputHandles.length; idx++) {
       const handle = inputHandles[idx];
-      if (connectedHandles.has(handle.id)) continue;
+      if (handle.optional || connectedHandles.has(handle.id)) continue;
       if (
         CURVE_INPUT_HANDLE_IDS.has(handle.id)
         && hasInlineCurveField(fields, "Curve")

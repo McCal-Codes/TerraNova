@@ -5,6 +5,12 @@ export interface HandleDef {
   label: string;
   type: "source" | "target";
   category: AssetCategory;
+  /** The game has its own default for this input, so leaving it open is not a problem. */
+  optional?: boolean;
+}
+
+export function optionalInput(handle: HandleDef): HandleDef {
+  return { ...handle, optional: true };
 }
 
 /** Grey color used for all input (target) handles */

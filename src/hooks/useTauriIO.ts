@@ -180,7 +180,7 @@ async function extractBiomeSections(
   if (terrain && typeof terrain === "object") {
     const density = terrain.Density;
     if (density && typeof density === "object" && "Type" in (density as Record<string, unknown>)) {
-      const { nodes, edges } = jsonToGraph(density as Record<string, unknown>, 0, 0, "terrain");
+      const { nodes, edges } = jsonToGraph(density as Record<string, unknown>, 0, 0, "terrain", "Density");
       // Tag the last node (root) with _outputNode and _biomeField
       let terrainOutputId: string | null = null;
       if (nodes.length > 0) {
@@ -586,7 +586,7 @@ export function useTauriIO() {
             // Graph the Density subtree (if present and typed)
             const density = typed.Density;
             if (density && typeof density === "object" && "Type" in (density as Record<string, unknown>)) {
-              const { nodes: newNodes, edges: newEdges } = jsonToGraph(density as Record<string, unknown>);
+              const { nodes: newNodes, edges: newEdges } = jsonToGraph(density as Record<string, unknown>, 0, 0, undefined, "Density");
               const layoutResult = await mergeImportGraph(newNodes, newEdges, importMeta, {
                 ...buildImportLayoutOptions(importMeta),
                 autoFrame: { sectionKey: "Density", edges: newEdges },
@@ -845,9 +845,9 @@ export function useTauriIO() {
           const wrapper = content as Record<string, unknown>;
           let foundTypedAsset = false;
 
-          for (const [, val] of Object.entries(wrapper)) {
+          for (const [field, val] of Object.entries(wrapper)) {
             if (val && typeof val === "object" && "Type" in (val as Record<string, unknown>)) {
-              const { nodes: newNodes, edges: newEdges } = jsonToGraph(val as Record<string, unknown>);
+              const { nodes: newNodes, edges: newEdges } = jsonToGraph(val as Record<string, unknown>, 0, 0, undefined, field);
               const assetType = String((val as Record<string, unknown>).Type ?? "Graph");
               const layoutResult = await mergeImportGraph(newNodes, newEdges, importMeta, {
                 ...buildImportLayoutOptions(importMeta),

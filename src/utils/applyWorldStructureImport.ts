@@ -57,7 +57,7 @@ export async function applyWorldStructureImport(
   if (mode === "selector" || mode === "full") {
     const density = ws.Density;
     if (density && typeof density === "object" && "Type" in (density as Record<string, unknown>)) {
-      const { nodes: newNodes, edges: newEdges } = jsonToGraph(density as Record<string, unknown>);
+      const { nodes: newNodes, edges: newEdges } = jsonToGraph(density as Record<string, unknown>, 0, 0, undefined, "Density");
       const layoutResult = await mergeImportGraph(newNodes, newEdges, null, {
         ...buildImportLayoutOptions(null),
         autoFrame: { sectionKey: "Density", edges: newEdges },

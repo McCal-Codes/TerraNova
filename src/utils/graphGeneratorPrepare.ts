@@ -22,7 +22,7 @@ export function prepareGraphGenerator(generator: unknown): unknown {
     const record = value as Record<string, unknown>;
     if (slot && DENSITY_SLOTS.has(slot) && typeof record.Type === "string") {
       try {
-        const { nodes, edges } = jsonToGraph(record as never, 0, 0, `gg${nextId++}`);
+        const { nodes, edges } = jsonToGraph(record as never, 0, 0, `gg${nextId++}`, "Density");
         return { __graph: { nodes, edges } } satisfies PreparedDensity;
       } catch {
         return {};

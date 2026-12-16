@@ -550,13 +550,19 @@ function reverseSpaceAndDepthFields(
   };
 }
 
-function reverseFieldFunctionPositionFields(asset: Record<string, unknown>): Record<string, unknown> {
-  const result = { ...asset };
-  // Positions → PositionProvider
-  if ("Positions" in result) {
-    result.PositionProvider = result.Positions;
-    delete result.Positions;
-  }
+/**
+ * DensitySelector: each delimiter holds its range and its prop. The props become
+ * `Props[]` so they are nodes, the rest of each delimiter stays in `Delimiters`.
+ * Delimiters without a prop go last, so the two lists keep the same order.
+ */
+function reverseDensitySelectorFields(asset: Record<string, unknown>): Record<string, unknown> {
+  if (!Array.isArray(asset.Delimiters)) return asset;
+  const delimiters = asset.Delimiters as Record<string, unknown>[];
+  const withProp = delimiters.filter((delimiter) => delimiter?.Prop);
+  const { Delimiters: _, ...result } = asset;
+  if (withProp.length > 0) result.Props = withProp.map((delimiter) => delimiter.Prop);
+  result.Delimiters = [...withProp, ...delimiters.filter((delimiter) => !delimiter?.Prop)]
+    .map((delimiter) => Object.fromEntries(Object.entries(delimiter ?? {}).filter(([key]) => key !== "Prop")));
   return result;
 }
 
@@ -696,7 +702,9 @@ function distributeInputs(
 ): Record<string, unknown> {
   const result: Record<string, unknown> = {};
   if (asset && hasKeyedMultiMixInputs(asset)) {
-    result.Inputs = inputs;
+    // The game takes the last input as the selector, whatever the keys say
+    if (inputs.length > 1) result.Densities = inputs.slice(0, -1);
+    if (inputs.length > 0) result.Selector = inputs[inputs.length - 1];
     return result;
   }
   const handleNames = HYTALE_ARRAY_TO_NAMED[internalType];
@@ -716,7 +724,7 @@ function distributeInputs(
 // Infer category from Hytale $NodeId prefix
 // ---------------------------------------------------------------------------
 
-function inferCategoryFromNodeId(nodeId: string): string | undefined {
+export function inferCategoryFromNodeId(nodeId: string): string | undefined {
   if (nodeId.includes("DensityNode") || nodeId.includes(".Density")) return "density";
   if (nodeId.includes("MaterialProvider")) return "material";
   if (nodeId.includes("SADMP") || nodeId.includes(".Layer")) return "layer";
@@ -773,7 +781,7 @@ function reverseFieldFunctionMaterialDelimiters(
   ctx: ImportContext,
   metadata: ImportMetadata,
 ): Record<string, unknown> {
-  const output: Record<string, unknown> = { Type: "FieldFunction" };
+  const output: Record<string, unknown> = { Type: asset.Type };
 
   // Transform the density subtree
   const densityTree = asset.FieldFunction as Record<string, unknown> | undefined;
@@ -1061,7 +1069,8 @@ function convertNodeToInternal(
   }
 
   // Detect standalone FieldFunction MaterialProvider with Delimiters → expand to Materials[]
-  if (hytaleType === "FieldFunction" && category === "material" &&
+  // TerrainDensity has the same delimiters, without a density of its own
+  if ((hytaleType === "TerrainDensity" || (hytaleType === "FieldFunction" && category === "material")) &&
       "Delimiters" in asset && Array.isArray(asset.Delimiters)) {
     return reverseFieldFunctionMaterialDelimiters(asset, ctx, metadata);
   }
@@ -1135,8 +1144,8 @@ function convertNodeToInternal(
     ...(nodeId ? { __hytaleNodeId: nodeId } : {}),
   };
 
-  // Switch → Conditional (density context only)
-  if (hytaleType === "Switch" && category === "density") {
+  // Switch → Conditional (density context only), for files where it stood in for one; a real Switch has cases
+  if (hytaleType === "Switch" && category === "density" && !("SwitchCases" in asset)) {
     output.Type = "Conditional";
   }
 
@@ -1254,6 +1263,10 @@ function convertNodeToInternal(
     processedFields = reversePrefabPropFields(processedFields);
   }
 
+  if (hytaleType === "DensitySelector") {
+    processedFields = reverseDensitySelectorFields(processedFields);
+  }
+
   // Column prop
   if (hytaleType === "Column" && category === "prop") {
     processedFields = reverseColumnPropFields(processedFields);
@@ -1272,11 +1285,6 @@ function convertNodeToInternal(
   // Mesh2D position → reverse PointGenerator nesting
   if (hytaleType === "Mesh2D" && category === "position") {
     processedFields = reverseMesh2DPositionFields(processedFields);
-  }
-
-  // FieldFunction position: keeps its type and every range, only the port is renamed
-  if (hytaleType === "FieldFunction" && category === "position") {
-    processedFields = reverseFieldFunctionPositionFields(processedFields);
   }
 
   // Directionality: Random → Uniform
@@ -1457,6 +1465,22 @@ function inferCategoryFromParent(parentField: string): string {
     Floor: "pattern",
     Ceiling: "pattern",
     Surface: "pattern",
+    Medium: "pattern",
+    Wall: "pattern",
+    Origin: "pattern",
+    Patterns: "pattern",
+    MoldingPattern: "pattern",
+    NorthPattern: "pattern",
+    SouthPattern: "pattern",
+    EastPattern: "pattern",
+    WestPattern: "pattern",
+    MoldingScanner: "scanner",
+    Curves: "curve",
+    CurveA: "curve",
+    CurveB: "curve",
+    Mask: "blockMask",
+    Props: "prop",
+    BlockMask: "blockMask",
     PositionProvider: "position",
     Positions: "position",
     Distributor: "position",

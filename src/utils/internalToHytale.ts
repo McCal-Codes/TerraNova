@@ -960,6 +960,40 @@ function flattenSumInputs(
 // ---------------------------------------------------------------------------
 
 /**
+ * The game lists a MultiMix's densities and then its selector in `Inputs`, and
+ * each key names its density by place: {Value, DensityIndex}.
+ */
+function transformMultiMixFields(asset: Record<string, unknown>): Record<string, unknown> {
+  const { Densities, Selector, ...result } = asset;
+  const densities = Array.isArray(Densities) ? Densities : [];
+  if (densities.length > 0 || Selector) {
+    // Without a selector the game would take the last density for one; the preview reads 0
+    result.Inputs = [...densities, Selector ?? { Type: "Constant", Value: 0 }];
+  }
+  if (Array.isArray(result.Keys)) {
+    result.Keys = result.Keys.map((key, index) => (typeof key === "number" ? { Value: key, DensityIndex: index } : key));
+  }
+  return result;
+}
+
+/** For a prop added without a range: every value a noise normally gives. */
+const DEFAULT_DENSITY_SELECTOR_RANGE = { MinInclusive: -1, MaxExclusive: 1 };
+
+/** DensitySelector: puts each prop back into its delimiter, next to its range. */
+function transformDensitySelectorFields(asset: Record<string, unknown>, ctx: TransformContext): Record<string, unknown> {
+  const { Props, ...result } = asset;
+  const props = Array.isArray(Props) ? (Props as V2Asset[]) : [];
+  const delimiters = Array.isArray(asset.Delimiters) ? (asset.Delimiters as Record<string, unknown>[]) : [];
+  result.Delimiters = Array.from({ length: Math.max(props.length, delimiters.length) }, (_, i) => ({
+    $NodeId: generateNodeId("Delimiter.DensitySelector.Prop"),
+    Range: DEFAULT_DENSITY_SELECTOR_RANGE,
+    ...delimiters[i],
+    ...(props[i] ? { Prop: transformNode(props[i], { ...ctx, parentField: "Prop", category: "prop" }) } : {}),
+  }));
+  return result;
+}
+
+/**
  * Convert the internal FieldFunction MaterialProvider (with Materials[] and
  * DelimiterRanges[]) back to the Hytale Delimiters format.
  *
@@ -977,9 +1011,10 @@ function transformFieldFunctionMaterialWithDelimiters(
   asset: V2Asset,
   ctx: TransformContext,
 ): Record<string, unknown> {
+  const type = stripEditorPrefix(asset.Type as string);
   const output: Record<string, unknown> = {
-    $NodeId: generateNodeId("FieldFunctionMaterialProvider"),
-    Type: "FieldFunction",
+    $NodeId: generateNodeId(`${type}MaterialProvider`),
+    Type: type,
     Skip: false,
   };
 
@@ -994,7 +1029,7 @@ function transformFieldFunctionMaterialWithDelimiters(
   }
 
   // Build Delimiters from Materials[] + DelimiterRanges[]
-  const materials = asset.Materials as V2Asset[];
+  const materials = (asset.Materials as V2Asset[] | undefined) ?? [];
   const ranges = (asset.DelimiterRanges as Record<string, unknown>[]) ?? [];
   const delimiters: Record<string, unknown>[] = [];
 
@@ -1485,9 +1520,9 @@ function convertNode(asset: V2Asset, ctx: TransformContext): Record<string, unkn
     return transformDensityConditional(asset, ctx);
   }
 
-  // FieldFunction MaterialProvider with Materials[] → Delimiters format
-  if (internalType === "FieldFunction" && category === "material" &&
-      "Materials" in asset && Array.isArray(asset.Materials)) {
+  // FieldFunction MaterialProvider with Materials[] → Delimiters format; TerrainDensity has the same one
+  if ((internalType === "FieldFunction" && category === "material" && Array.isArray(asset.Materials)) ||
+      (internalType === "TerrainDensity" && (Array.isArray(asset.Materials) || Array.isArray(asset.DelimiterRanges)))) {
     return applyInspectorComment(transformFieldFunctionMaterialWithDelimiters(asset, ctx), inspectorComment);
   }
 
@@ -1594,6 +1629,13 @@ function convertNode(asset: V2Asset, ctx: TransformContext): Record<string, unkn
 
   // Apply per-type field transformations
   let transformedFields = fields;
+
+  if (internalType === "MultiMix") {
+    transformedFields = transformMultiMixFields(transformedFields);
+  }
+  if (internalType === "DensitySelector") {
+    transformedFields = transformDensitySelectorFields(transformedFields, ctx);
+  }
 
   // Noise types
   if (["SimplexNoise2D", "SimplexNoise3D", "SimplexRidgeNoise2D", "SimplexRidgeNoise3D",
@@ -1766,7 +1808,7 @@ function convertNode(asset: V2Asset, ctx: TransformContext): Record<string, unkn
   if ((internalType === "SimpleHorizontal" || internalType === "Striped") &&
       "Materials" in transformedFields && Array.isArray(transformedFields.Materials)) {
     const materials = transformedFields.Materials as unknown[];
-    if (materials.length > 0) {
+    if (materials.length > 0 && !transformedFields.Material) {
       transformedFields.Material = materials[0];
     }
     delete transformedFields.Materials;

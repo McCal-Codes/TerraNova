@@ -79,7 +79,7 @@ function walkCollectExports(
 
 function densityJsonToGraph(json: Record<string, unknown>, idPrefix: string): DensityExportGraph {
   const internal = normalizeImport(json);
-  return jsonToGraph(internal, 0, 0, idPrefix);
+  return jsonToGraph(internal, 0, 0, idPrefix, "Density");
 }
 
 function indexJsonFile(

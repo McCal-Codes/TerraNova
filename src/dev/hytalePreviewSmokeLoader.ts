@@ -60,7 +60,7 @@ function extractExportBody(record: Record<string, unknown>): Record<string, unkn
 
 function densityExportFromJson(json: Record<string, unknown>, idPrefix: string) {
   const body = typeof json.Type === "string" ? extractExportBody(json) : json;
-  return jsonToGraph(normalizeImport(body), 0, 0, idPrefix);
+  return jsonToGraph(normalizeImport(body), 0, 0, idPrefix, "Density");
 }
 
 export function loadBiomeJsonSync(cacheRoot: string, relativePath: string): Record<string, unknown> {
@@ -86,7 +86,7 @@ function walkCollectExports(
 }
 
 function densityExportFromNamedBody(name: string, body: Record<string, unknown>) {
-  return jsonToGraph(normalizeImport(body), 0, 0, `smoke_${name}`);
+  return jsonToGraph(normalizeImport(body), 0, 0, `smoke_${name}`, "Density");
 }
 
 function loadSingleDensityExport(cacheRoot: string, name: string) {

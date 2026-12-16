@@ -16,7 +16,6 @@ const HANDLES_MAT_IN_OUT = [materialInput("Input", "Input"), materialOutput()];
 const HANDLES_MAT_MATERIAL_OUT = [materialInput("Material", "Material"), materialOutput()];
 
 const SOLIDITY_HANDLES = [materialInput("Solid", "Solid"), materialInput("Empty", "Empty"), materialOutput()];
-const TERRAIN_DENSITY_HANDLES = [densityInput("TerrainDensity", "Terrain Density"), materialOutput()];
 
 
 const HANDLES_CONDITIONAL = [
@@ -272,9 +271,10 @@ export const ExportedMaterialNode = memo(function ExportedMaterialNode(props: Ty
 
 /* ── FieldFunction MaterialProvider ─────────────────────────────────── */
 
-export const FieldFunctionMaterialNode = memo(function FieldFunctionMaterialNode(props: TypedNodeProps) {
+/** A material per range of density, for the nodes whose `Delimiters` the game reads. */
+function RangedMaterialNode({ typeKey, ...props }: TypedNodeProps & { typeKey: string }) {
   const data = props.data;
-  const handles = useCompoundHandles(props.id, "Material:FieldFunction");
+  const handles = useCompoundHandles(props.id, typeKey);
   const ranges = (data.fields.DelimiterRanges as Array<{ From?: number; To?: number }>) ?? [];
   return (
     <BaseNode
@@ -296,6 +296,10 @@ export const FieldFunctionMaterialNode = memo(function FieldFunctionMaterialNode
       )}
     </BaseNode>
   );
+}
+
+export const FieldFunctionMaterialNode = memo(function FieldFunctionMaterialNode(props: TypedNodeProps) {
+  return <RangedMaterialNode {...props} typeKey="Material:FieldFunction" />;
 });
 
 /* ── Layer sub-asset nodes (SpaceAndDepth V2) ──────────────────────── */
@@ -371,17 +375,12 @@ export const SolidityMaterialNode = memo(function SolidityMaterialNode(props: Ty
 });
 
 export const TerrainDensityMaterialNode = memo(function TerrainDensityMaterialNode(props: TypedNodeProps) {
-  return (
-    <BaseNode {...props} category={AssetCategory.MaterialProvider} handles={TERRAIN_DENSITY_HANDLES}>
-      <div className="text-tn-text-muted text-center py-1">Terrain density</div>
-    </BaseNode>
-  );
+  return <RangedMaterialNode {...props} typeKey="Material:TerrainDensity" />;
 });
 
 export const SimpleHorizontalMaterialNode = memo(function SimpleHorizontalMaterialNode(props: TypedNodeProps) {
-  const handles = useCompoundHandles(props.id, "Material:SimpleHorizontal");
   return (
-    <BaseNode {...props} category={AssetCategory.MaterialProvider} handles={handles}>
+    <BaseNode {...props} category={AssetCategory.MaterialProvider} handles={HANDLES_MAT_MATERIAL_OUT}>
       <div className="text-tn-text-muted text-center py-1">Simple horizontal</div>
     </BaseNode>
   );
@@ -389,7 +388,7 @@ export const SimpleHorizontalMaterialNode = memo(function SimpleHorizontalMateri
 
 export const DownwardDepthMaterialNode = memo(function DownwardDepthMaterialNode(props: TypedNodeProps) {
   return (
-    <BaseNode {...props} category={AssetCategory.MaterialProvider} handles={HANDLES_MAT_IN_OUT}>
+    <BaseNode {...props} category={AssetCategory.MaterialProvider} handles={HANDLES_MAT_MATERIAL_OUT}>
       <div className="text-tn-text-muted text-center py-1">Downward depth</div>
     </BaseNode>
   );
@@ -397,7 +396,7 @@ export const DownwardDepthMaterialNode = memo(function DownwardDepthMaterialNode
 
 export const UpwardDepthMaterialNode = memo(function UpwardDepthMaterialNode(props: TypedNodeProps) {
   return (
-    <BaseNode {...props} category={AssetCategory.MaterialProvider} handles={HANDLES_MAT_IN_OUT}>
+    <BaseNode {...props} category={AssetCategory.MaterialProvider} handles={HANDLES_MAT_MATERIAL_OUT}>
       <div className="text-tn-text-muted text-center py-1">Upward depth</div>
     </BaseNode>
   );
@@ -405,7 +404,7 @@ export const UpwardDepthMaterialNode = memo(function UpwardDepthMaterialNode(pro
 
 export const DownwardSpaceMaterialNode = memo(function DownwardSpaceMaterialNode(props: TypedNodeProps) {
   return (
-    <BaseNode {...props} category={AssetCategory.MaterialProvider} handles={HANDLES_MAT_IN_OUT}>
+    <BaseNode {...props} category={AssetCategory.MaterialProvider} handles={HANDLES_MAT_MATERIAL_OUT}>
       <div className="text-tn-text-muted text-center py-1">Downward space</div>
     </BaseNode>
   );
@@ -413,16 +412,15 @@ export const DownwardSpaceMaterialNode = memo(function DownwardSpaceMaterialNode
 
 export const UpwardSpaceMaterialNode = memo(function UpwardSpaceMaterialNode(props: TypedNodeProps) {
   return (
-    <BaseNode {...props} category={AssetCategory.MaterialProvider} handles={HANDLES_MAT_IN_OUT}>
+    <BaseNode {...props} category={AssetCategory.MaterialProvider} handles={HANDLES_MAT_MATERIAL_OUT}>
       <div className="text-tn-text-muted text-center py-1">Upward space</div>
     </BaseNode>
   );
 });
 
 export const StripedMaterialNode = memo(function StripedMaterialNode(props: TypedNodeProps) {
-  const handles = useCompoundHandles(props.id, "Material:Striped");
   return (
-    <BaseNode {...props} category={AssetCategory.MaterialProvider} handles={handles}>
+    <BaseNode {...props} category={AssetCategory.MaterialProvider} handles={HANDLES_MAT_MATERIAL_OUT}>
       <div className="text-tn-text-muted text-center py-1">Striped</div>
     </BaseNode>
   );

@@ -48,6 +48,7 @@ export const HYTALE_ARRAY_TO_NAMED: Record<string, string[]> = {
   // {Value, DensityIndex}. These named handles apply only to the former —
   // jsonToGraph skips them when object-shaped Keys are present.
   MultiMix: ["InputA", "InputB", "Factor"],
+  Pipeline: ["Input"],
   // 3-input types (legacy pre-V2 names, kept for old save file compat)
   Blend: ["InputA", "InputB", "Factor"],
   BlendCurve: ["InputA", "InputB", "Factor"],
@@ -143,6 +144,7 @@ export const DENSITY_NAMED_TO_ARRAY: Record<string, string[]> = {
   // 3-input types
   Mix: ["InputA", "InputB", "Factor"],
   MultiMix: ["InputA", "InputB", "Factor"],
+  Pipeline: ["Input"],
   Blend: ["InputA", "InputB", "Factor"],
   BlendCurve: ["InputA", "InputB", "Factor"],
   Interpolate: ["InputA", "InputB", "Factor"],
@@ -241,6 +243,20 @@ export const FIELD_TO_CATEGORY: Record<string, string> = {
   Floor: "pattern",
   Ceiling: "pattern",
   Surface: "pattern",
+  Medium: "pattern",
+  Wall: "pattern",
+  Origin: "pattern",
+  Patterns: "pattern",
+  MoldingPattern: "pattern",
+  NorthPattern: "pattern",
+  SouthPattern: "pattern",
+  EastPattern: "pattern",
+  WestPattern: "pattern",
+  MoldingScanner: "scanner",
+  Curves: "curve",
+  CurveA: "curve",
+  CurveB: "curve",
+  Mask: "blockMask",
   Positions: "position",
   PositionProvider: "position",
   Distributor: "position",

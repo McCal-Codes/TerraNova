@@ -313,8 +313,9 @@ export const CellWallDistanceNode = memo(function CellWallDistanceNode(props: Ty
 });
 
 export const PipelineNode = memo(function PipelineNode(props: TypedNodeProps) {
+  const handles = useCompoundHandles(props.id, "Pipeline");
   return (
-    <BaseNode {...props} category={AssetCategory.Density} handles={INPUT_OUTPUT_HANDLES}>
+    <BaseNode {...props} category={AssetCategory.Density} handles={handles}>
       <div className="text-tn-text-muted text-center py-1">Pipeline</div>
     </BaseNode>
   );

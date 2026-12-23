@@ -32,7 +32,9 @@ fn read_named_numbers(
         return;
     };
     for entry in array {
-        let Some(obj) = entry.as_object() else { continue };
+        let Some(obj) = entry.as_object() else {
+            continue;
+        };
         let Some(name) = obj.get("Name").and_then(|v| v.as_str()) else {
             continue;
         };

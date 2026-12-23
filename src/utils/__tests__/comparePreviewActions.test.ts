@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, it, expect, beforeEach } from "vitest";
 import { openCompareForDensityNode } from "@/utils/comparePreviewActions";
 import { buildDensityBasicsCase } from "@/utils/densityBasics/showcase";

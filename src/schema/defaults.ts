@@ -423,6 +423,27 @@ export function getLegacyDefaultsForType(typeKey: string): DefaultFields {
   return LEGACY_FLAT[resolveLegacyFlatKey(typeKey)] ?? {};
 }
 
+/**
+ * Settings the editor keeps under its own name, by the names the game's schema
+ * gives them. A new node must not carry both: the panel would show the setting
+ * twice, and a save reads only the editor's copy, so an edit to the other one
+ * was lost. editsSurviveSave.test.ts fails when a type is missing here.
+ */
+const GAME_NAMES_OF_EDITOR_FIELDS: Record<string, string[]> = {
+  Normalizer: ["FromMin", "FromMax", "ToMin", "ToMax"], // SourceRange, TargetRange
+  Scale: ["ScaleX", "ScaleY", "ScaleZ"], // Scale
+  Slider: ["SlideX", "SlideY", "SlideZ"], // Translation
+  Plane: ["PlaneNormal"], // Normal
+  "Prop:Box": ["Range"], // Size
+  "Scanner:ColumnLinear": ["MinY", "MaxY"], // Range
+};
+
+function withoutGameNamedCopies(typeKey: string, bundleDefaults: DefaultFields): DefaultFields {
+  const copies = GAME_NAMES_OF_EDITOR_FIELDS[resolveLegacyFlatKey(typeKey)];
+  if (!copies) return bundleDefaults;
+  return Object.fromEntries(Object.entries(bundleDefaults).filter(([name]) => !copies.includes(name)));
+}
+
 // ---------------------------------------------------------------------------
 // Primary API: getDefaults(typeKey)
 // ---------------------------------------------------------------------------
@@ -435,7 +456,7 @@ export function getLegacyDefaultsForType(typeKey: string): DefaultFields {
  */
 export function getDefaults(typeKey: string): DefaultFields {
   const legacy = getLegacyDefaultsForType(typeKey);
-  const bundleDefaults = getNodeDefaults(typeKey);
+  const bundleDefaults = withoutGameNamedCopies(typeKey, getNodeDefaults(typeKey));
 
   // For bare keys (no prefix), the caller expects Density-category defaults.
   // If the bundle entry resolves to a different category (e.g. Curve:SmoothClamp

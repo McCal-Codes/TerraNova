@@ -195,7 +195,7 @@ export const WORLDGEN_REFERENCE_BLOCKS: SnippetDefinition[] = [
         localId: "normalize",
         type: "Normalizer",
         displayType: "Normalizer",
-        fields: { ...getDefaults("Normalizer"), FromMin: -2, FromMax: 2, ToMin: -1, ToMax: 1 },
+        fields: { ...getDefaults("Normalizer"), SourceRange: { Min: -2, Max: 2 }, TargetRange: { Min: -1, Max: 1 } },
         offsetX: 890,
         offsetY: 75,
       },

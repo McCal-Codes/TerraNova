@@ -17,8 +17,6 @@ import { findEditProblems, openGameFile, openPaletteNode, type EditProblem, type
 const ONE_SETTING_THREE_VALUES = "by design: one resolution is saved as the three scales of the mesh";
 const SAVED_AS_SUM = "by design: the game's node has no offset, so one is saved as a Sum around it";
 const NOT_IN_GAME = "by design: the game has no step size and scans every block";
-const SAVED_TWICE =
-  "open: a palette node carries this setting under the editor's name and the game's, and the save reads the editor's";
 
 /** On a node fresh from the palette. */
 const KNOWN_ON_PALETTE_NODES: Record<string, string> = {
@@ -26,20 +24,6 @@ const KNOWN_ON_PALETTE_NODES: Record<string, string> = {
   "also changed: Position:Mesh2D.Resolution": ONE_SETTING_THREE_VALUES,
   "lost: Scanner:ColumnLinear.StepSize": NOT_IN_GAME,
   "lost: Prop:Prefab.MoldingDirection": "the check has no second real choice to switch to, and a made-up one is dropped",
-  "lost: Normalizer.FromMin": SAVED_TWICE,
-  "lost: Normalizer.FromMax": SAVED_TWICE,
-  "lost: Normalizer.ToMin": SAVED_TWICE,
-  "lost: Normalizer.ToMax": SAVED_TWICE,
-  "lost: Scale.ScaleX": SAVED_TWICE,
-  "lost: Scale.ScaleY": SAVED_TWICE,
-  "lost: Scale.ScaleZ": SAVED_TWICE,
-  "lost: Slider.SlideX": SAVED_TWICE,
-  "lost: Slider.SlideY": SAVED_TWICE,
-  "lost: Slider.SlideZ": SAVED_TWICE,
-  "lost: Plane.PlaneNormal.#": SAVED_TWICE,
-  "lost: Prop:Box.Range.#": SAVED_TWICE,
-  "lost: Scanner:ColumnLinear.MinY": SAVED_TWICE,
-  "lost: Scanner:ColumnLinear.MaxY": SAVED_TWICE,
 };
 
 const SAVED_AS_SCALE = "by design: a frequency is saved as the scale the game reads, 1 / frequency";

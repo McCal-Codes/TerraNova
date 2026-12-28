@@ -23,7 +23,6 @@ const KNOWN_ON_PALETTE_NODES: Record<string, string> = {
   "also changed: AmplitudeConstant.Offset": SAVED_AS_SUM,
   "also changed: Position:Mesh2D.Resolution": ONE_SETTING_THREE_VALUES,
   "lost: Scanner:ColumnLinear.StepSize": NOT_IN_GAME,
-  "lost: Prop:Prefab.MoldingDirection": "the check has no second real choice to switch to, and a made-up one is dropped",
 };
 
 const SAVED_AS_SCALE = "by design: a frequency is saved as the scale the game reads, 1 / frequency";

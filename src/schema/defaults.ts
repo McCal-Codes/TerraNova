@@ -266,10 +266,6 @@ const LEGACY_PROP: Record<string, DefaultFields> = {
   Density: {},
   Prefab: {
     WeightedPrefabPaths: [{ Path: "", Weight: 1 }],
-    LegacyPath: false,
-    LoadEntities: true,
-    MoldingDirection: "NONE",
-    MoldingChildren: false,
   },
   WeightedRandom: {},
   Weighted: {},
@@ -438,10 +434,20 @@ const GAME_NAMES_OF_EDITOR_FIELDS: Record<string, string[]> = {
   "Scanner:ColumnLinear": ["MinY", "MaxY"], // Range
 };
 
-function withoutGameNamedCopies(typeKey: string, bundleDefaults: DefaultFields): DefaultFields {
-  const copies = GAME_NAMES_OF_EDITOR_FIELDS[resolveLegacyFlatKey(typeKey)];
-  if (!copies) return bundleDefaults;
-  return Object.fromEntries(Object.entries(bundleDefaults).filter(([name]) => !copies.includes(name)));
+/**
+ * Settings the schema bundle still lists that the game (0.8.3) no longer reads.
+ * A new node does not get them, so a save does not write keys the server warns
+ * about. A file that already has one keeps it.
+ */
+const FIELDS_THE_GAME_DOES_NOT_READ: Record<string, string[]> = {
+  "Prop:Prefab": ["LegacyPath", "LoadEntities", "MoldingDirection", "MoldingChildren"],
+};
+
+function withoutUnwantedDefaults(typeKey: string, bundleDefaults: DefaultFields): DefaultFields {
+  const key = resolveLegacyFlatKey(typeKey);
+  const unwanted = [...(GAME_NAMES_OF_EDITOR_FIELDS[key] ?? []), ...(FIELDS_THE_GAME_DOES_NOT_READ[key] ?? [])];
+  if (unwanted.length === 0) return bundleDefaults;
+  return Object.fromEntries(Object.entries(bundleDefaults).filter(([name]) => !unwanted.includes(name)));
 }
 
 // ---------------------------------------------------------------------------
@@ -456,7 +462,7 @@ function withoutGameNamedCopies(typeKey: string, bundleDefaults: DefaultFields):
  */
 export function getDefaults(typeKey: string): DefaultFields {
   const legacy = getLegacyDefaultsForType(typeKey);
-  const bundleDefaults = withoutGameNamedCopies(typeKey, getNodeDefaults(typeKey));
+  const bundleDefaults = withoutUnwantedDefaults(typeKey, getNodeDefaults(typeKey));
 
   // For bare keys (no prefix), the caller expects Density-category defaults.
   // If the bundle entry resolves to a different category (e.g. Curve:SmoothClamp

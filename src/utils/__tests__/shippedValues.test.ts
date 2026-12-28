@@ -78,6 +78,15 @@ describe("values in the game's files survive opening and saving", () => {
     expect(saved.MoldingDirection).toBe(expected);
   });
 
+  it("a prefab gets no settings the game does not read", () => {
+    const file = { $NodeId: "Prefab.Prop-1", Type: "Prefab", WeightedPrefabPaths: [{ Path: "Trees/", Weight: 1 }] };
+    const saved = reopen(file);
+    for (const unused of ["LegacyPath", "LoadEntities", "MoldingDirection", "MoldingChildren"]) expect(saved).not.toHaveProperty(unused);
+
+    const kept = reopen({ ...file, LoadEntities: false, MoldingChildren: true });
+    expect(kept).toMatchObject({ LoadEntities: false, MoldingChildren: true });
+  });
+
   it.each([
     ["Constant.Assignments", { Type: "Constant", ExportAs: "Trees", Prop: { Type: "Union", Props: [] } }],
     ["Weighted.Assignments", { Type: "Weighted", WeightedAssignments: [] }],

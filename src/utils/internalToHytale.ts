@@ -443,6 +443,8 @@ function transformColumnLinearFields(asset: Record<string, unknown>): Record<str
   return result;
 }
 
+const VALID_MOLDING_DIRECTIONS = new Set(["NONE", "UP", "DOWN", "NORTH", "SOUTH", "EAST", "WEST"]);
+
 function transformPrefabPropFields(asset: Record<string, unknown>): Record<string, unknown> {
   const result = { ...asset };
   if ("WeightedPrefabPaths" in result && Array.isArray(result.WeightedPrefabPaths)) {
@@ -453,10 +455,6 @@ function transformPrefabPropFields(asset: Record<string, unknown>): Record<strin
         ...entry,
       }),
     );
-    if (!("LegacyPath" in result)) result.LegacyPath = false;
-    if (!("LoadEntities" in result)) result.LoadEntities = true;
-    if (!("MoldingDirection" in result)) result.MoldingDirection = "NONE";
-    if (!("MoldingChildren" in result)) result.MoldingChildren = false;
   } else if ("Path" in result && typeof result.Path === "string") {
     // Legacy single-path format (backward compat)
     const path = result.Path as string;
@@ -467,19 +465,14 @@ function transformPrefabPropFields(asset: Record<string, unknown>): Record<strin
         Weight: 1,
       },
     ];
-    result.LegacyPath = false;
-    result.LoadEntities = true;
     delete result.Path;
   }
-  if (!("MoldingDirection" in result)) result.MoldingDirection = "NONE";
-  // The game reads these in any case ("None" and "NONE" both appear in its files)
-  result.MoldingDirection = String(result.MoldingDirection).toUpperCase();
-  // Sanitize invalid MoldingDirection values — V2 only supports NONE|UP|DOWN|NORTH|SOUTH|EAST|WEST
-  const VALID_MOLDING_DIRECTIONS = new Set(["NONE", "UP", "DOWN", "NORTH", "SOUTH", "EAST", "WEST"]);
-  if (!VALID_MOLDING_DIRECTIONS.has(result.MoldingDirection as string)) {
-    result.MoldingDirection = "NONE";
+  // LegacyPath, LoadEntities, MoldingDirection and MoldingChildren are kept when a file has
+  // them and never added: the game (0.8.3) reads none of them and logs each as an unused key.
+  if ("MoldingDirection" in result) {
+    const direction = String(result.MoldingDirection).toUpperCase();
+    result.MoldingDirection = VALID_MOLDING_DIRECTIONS.has(direction) ? direction : "NONE";
   }
-  if (!("MoldingChildren" in result)) result.MoldingChildren = false;
   return result;
 }
 

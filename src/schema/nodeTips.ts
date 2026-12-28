@@ -1131,7 +1131,7 @@ export const NODE_TIPS: Record<string, NodeTip[]> = {
     },
     {
       message:
-        "WeightedPrefabPaths allows multiple prefab variants with different weights. MoldingDirection controls how the prefab adapts to terrain contours.",
+        "WeightedPrefabPaths allows multiple prefab variants with different weights.",
       severity: "info",
     },
   ],

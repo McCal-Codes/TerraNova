@@ -465,10 +465,10 @@ export const FIELD_DESCRIPTIONS: Record<string, Record<string, string | FieldDes
   Prefab: {
     Path: "File path to the prefab asset within the asset pack (e.g. 'props/oak_tree.json').",
     WeightedPrefabPaths: "List of prefab paths with weights. Higher-weight paths are chosen more often when multiple are present.",
-    LegacyPath: "When true, uses the legacy single-path format instead of WeightedPrefabPaths.",
-    LoadEntities: "Whether to load entity data embedded in the prefab. Disable to place only blocks.",
-    MoldingDirection: "Direction to mold the prefab to the terrain surface: NONE (no molding), UP, DOWN, NORTH, SOUTH, EAST, or WEST.",
-    MoldingChildren: "When true, child prefabs are also molded to the terrain surface along with the parent.",
+    LegacyPath: "When true, uses the legacy single-path format instead of WeightedPrefabPaths. The game (0.8.3) no longer reads this; it is shown only when a file already has it.",
+    LoadEntities: "Whether to load entity data embedded in the prefab. Disable to place only blocks. The game (0.8.3) no longer reads this; it is shown only when a file already has it.",
+    MoldingDirection: "Direction to mold the prefab to the terrain surface: NONE (no molding), UP, DOWN, NORTH, SOUTH, EAST, or WEST. The game (0.8.3) no longer reads this; it is shown only when a file already has it.",
+    MoldingChildren: "When true, child prefabs are also molded to the terrain surface along with the parent. The game (0.8.3) no longer reads this; it is shown only when a file already has it.",
   },
 
   // ═══════════════════════════════════════════════════════════════════════════

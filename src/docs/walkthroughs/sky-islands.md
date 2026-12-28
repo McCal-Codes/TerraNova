@@ -662,8 +662,6 @@ In Hytale's native format, positions use `Mesh2D` with a `PointGenerator`, and c
             "WeightedPrefabPaths": [
               { "Path": "Trees/Oak_Large", "Weight": 100 }
             ],
-            "LegacyPath": false,
-            "LoadEntities": true,
             "Directionality": {
               "Type": "Random",
               "Seed": "A"
@@ -692,8 +690,6 @@ In Hytale's native format, positions use `Mesh2D` with a `PointGenerator`, and c
             "WeightedPrefabPaths": [
               { "Path": "Trees/Birch_Small", "Weight": 100 }
             ],
-            "LegacyPath": false,
-            "LoadEntities": true,
             "Directionality": {
               "Type": "Random",
               "Seed": "B"
@@ -773,8 +769,6 @@ For a fantasy feel, let's scatter crystals using a sparser grid with noise-filte
         { "Path": "Minerals/Crystal_Cluster", "Weight": 60 },
         { "Path": "Minerals/Crystal_Spire", "Weight": 40 }
       ],
-      "LegacyPath": false,
-      "LoadEntities": true,
       "Directionality": {
         "Type": "Random",
         "Seed": "C"
@@ -1086,8 +1080,6 @@ Here's the full `SkyIslandsBiome.json` with everything assembled in Hytale-nativ
                 "WeightedPrefabPaths": [
                   { "Path": "Trees/Oak_Large", "Weight": 100 }
                 ],
-                "LegacyPath": false,
-                "LoadEntities": true,
                 "Directionality": {
                   "Type": "Random",
                   "Seed": "A"
@@ -1116,8 +1108,6 @@ Here's the full `SkyIslandsBiome.json` with everything assembled in Hytale-nativ
                 "WeightedPrefabPaths": [
                   { "Path": "Trees/Birch_Small", "Weight": 100 }
                 ],
-                "LegacyPath": false,
-                "LoadEntities": true,
                 "Directionality": {
                   "Type": "Random",
                   "Seed": "B"
@@ -1177,8 +1167,6 @@ Here's the full `SkyIslandsBiome.json` with everything assembled in Hytale-nativ
             { "Path": "Minerals/Crystal_Cluster", "Weight": 60 },
             { "Path": "Minerals/Crystal_Spire", "Weight": 40 }
           ],
-          "LegacyPath": false,
-          "LoadEntities": true,
           "Directionality": {
             "Type": "Random",
             "Seed": "C"

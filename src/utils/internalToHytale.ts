@@ -2078,7 +2078,8 @@ export function internalToHytaleBiome(
       const fluidLevel = wrapper.FluidLevel as number | undefined;
       const fluidMaterial = wrapper.FluidMaterial as string | undefined;
       const originalEmpty = wrapper._originalEmptyBranch as Record<string, unknown> | undefined;
-      if (!originalEmpty && fluidLevel == null && handlesSolidity(transformed)) {
+      const keepBare = wrapper._bareMaterialProvider === true || handlesSolidity(transformed);
+      if (!originalEmpty && fluidLevel == null && keepBare) {
         output[key] = transformed;
         continue;
       }
@@ -2114,6 +2115,7 @@ export function internalToHytaleBiome(
       output[key] = {
         $NodeId: generateNodeId("SolidityMaterialProvider"),
         Type: "Solidity",
+        ...(wrapper._solidityEnvelope as Record<string, unknown> | undefined),
         Solid: transformed,
         Empty: emptyBranch,
       };
@@ -2166,8 +2168,8 @@ export function internalToHytaleBiome(
       continue;
     }
 
-    // FluidLevel/FluidMaterial/_originalEmptyBranch are consumed by MaterialProvider export — skip here
-    if (key === "FluidLevel" || key === "FluidMaterial" || key === "_originalEmptyBranch") continue;
+    // Consumed by the MaterialProvider export above
+    if (["FluidLevel", "FluidMaterial", "_originalEmptyBranch", "_solidityEnvelope", "_bareMaterialProvider"].includes(key)) continue;
 
     // Pass through other fields (Name, etc.)
     output[key] = value;

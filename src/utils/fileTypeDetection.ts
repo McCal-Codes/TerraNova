@@ -5,6 +5,7 @@ import { hasOldTerraNovaNaming, migrateAssetTree } from "@/utils/migration";
 import { migrateLegacyPropsAndAtmosphere } from "@/utils/migrateLegacyPropsAndAtmosphere";
 import type { PreservedNodeEditorMetadata } from "@/utils/nodeEditorMetadata";
 import type { Node } from "@xyflow/react";
+import { HYTALE_ARRAY_TO_NAMED } from "@/utils/translationMaps";
 
 /**
  * Detect whether a JSON object is a biome wrapper file (non-typed, contains Terrain).
@@ -106,6 +107,14 @@ function hasHytaleFieldNames(content: Record<string, unknown>): boolean {
       }
       // The editor keeps the name of a return type here; the game keeps the whole asset
       if (type === "PositionsCellNoise" && typeof rec.ReturnType === "object" && rec.ReturnType !== null) return true;
+      // Shapes only the game's format has. Hand-written files carry no $NodeId, and
+      // these are what tells them from an old TerraNova file.
+      if (Array.isArray(rec.Inputs) && type in HYTALE_ARRAY_TO_NAMED) return true;
+      if (Array.isArray(rec.Delimiters)) return true;
+      if (typeof rec.PointGenerator === "object" && rec.PointGenerator !== null) return true;
+    } else if (typeof rec.Solid === "string") {
+      // A block written as { Solid: "Rock_Stone" }; the editor keeps the name alone
+      return true;
     }
 
     // Recurse into child objects

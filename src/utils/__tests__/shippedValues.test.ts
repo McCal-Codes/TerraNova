@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { writePropColumnBlocks } from "../columnPropHelpers";
 import { normalizeExport, normalizeImport } from "../fileTypeDetection";
 import { graphToJson } from "../graphToJson";
+import { hytaleToInternalBiome } from "../hytaleToInternal";
+import { internalToHytaleBiome } from "../internalToHytale";
 import { jsonToGraph } from "../jsonToGraph";
 
 type Json = Record<string, unknown>;
@@ -103,6 +105,45 @@ describe("values in the game's files survive opening and saving", () => {
     expect(saved.Gauge).toMatchObject({ Type: "Constant", Value: 2 });
     expect(saved.RatioCurve).toMatchObject({ Type: "Manual", TailMode: "Constant", Points: RatioCurve.Points });
     expect(saved.RatioCurve).not.toHaveProperty("Skip");
+  });
+
+  describe("hand-written files, which have no $NodeId", () => {
+    it("a Cache density keeps its Inputs list", () => {
+      const saved = reopen({ Type: "Cache", Capacity: 3, Inputs: [{ Type: "Constant", Value: 1 }] });
+      expect(String(saved.$NodeId)).toMatch(/^Cache\.Density-/);
+      expect(saved.Inputs).toMatchObject([{ Type: "Constant", Value: 1 }]);
+      expect(saved).not.toHaveProperty("Input");
+    });
+
+    it("a Floor pattern keeps its Floor", () => {
+      const Floor = { Type: "BlockType", Material: { Solid: "Soil_Grass" } };
+      const saved = reopen({ Type: "Floor", Origin: { Type: "BlockSet", BlockSet: { Inclusive: true, Materials: [{ Solid: "Empty" }] } }, Floor });
+      expect(saved.Floor).toMatchObject(Floor);
+      expect(saved).not.toHaveProperty("Limit");
+    });
+
+    it("a Mesh2D keeps its point generator's scale and seed", () => {
+      const PointGenerator = { Type: "Mesh", ScaleX: 15, ScaleY: 15, ScaleZ: 15, Seed: "Ground" };
+      const Positions = { Type: "Mesh2D", PointsY: 98, PointGenerator };
+      const saved = reopen({ Type: "Assigned", PropDistribution: { Type: "Positions", Positions }, Assignments: { Type: "Constant", Prop: { Type: "Cuboid" } } });
+      expect(saved.PropDistribution).toMatchObject({ Positions });
+    });
+  });
+
+  describe("a biome's material provider", () => {
+    const resave = (MaterialProvider: Json) =>
+      internalToHytaleBiome(hytaleToInternalBiome({ $NodeId: "Biome-1", Name: "B", MaterialProvider }).wrapper).MaterialProvider as Json;
+    const stone = { $NodeId: "ConstantMaterialProvider-1", Type: "Constant", Material: { Solid: "Rock_Stone" } };
+
+    it("keeps the ExportAs of its Solidity", () => {
+      const saved = resave({ $NodeId: "SolidityMaterialProvider-1", Type: "Solidity", ExportAs: "Shared_Materials", Solid: stone, Empty: { ...stone, Material: { Solid: "Empty" } } });
+      expect(saved).toMatchObject({ Type: "Solidity", ExportAs: "Shared_Materials", Solid: { Type: "Constant" } });
+    });
+
+    it.each([["an Imported", { $NodeId: "ImportedMaterialProvider-1", Type: "Imported", Name: "Shared_Materials" }], ["a Constant", stone]])(
+      "stays %s when the file has no Solidity around it",
+      (_name, provider) => expect(resave(provider).Type).toBe(provider.Type),
+    );
   });
 
   it.each([

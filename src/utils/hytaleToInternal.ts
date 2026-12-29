@@ -711,6 +711,8 @@ function distributeInputs(
 // Infer category from Hytale $NodeId prefix
 // ---------------------------------------------------------------------------
 
+let unnamedDensityCount = 0;
+
 export function inferCategoryFromNodeId(nodeId: string): string | undefined {
   if (nodeId.includes("DensityNode") || nodeId.includes(".Density")) return "density";
   if (nodeId.includes("MaterialProvider")) return "material";
@@ -1131,6 +1133,12 @@ function convertNodeToInternal(
     Type: internalType,
     ...(nodeId ? { __hytaleNodeId: nodeId } : {}),
   };
+  // Only a density has an `Inputs` list. A hand-written file has no $NodeId to say so,
+  // and the list is renamed below, so the node gets an id that still says it
+  // ("Cache" is also a vector, a position and a curve).
+  if (!nodeId && category === "density" && Array.isArray(asset.Inputs)) {
+    output.__hytaleNodeId = `${hytaleType}.Density-unnamed${++unnamedDensityCount}`;
+  }
 
   // Switch → Conditional (density context only), for files where it stood in for one; a real Switch has cases
   if (hytaleType === "Switch" && category === "density" && !("SwitchCases" in asset)) {
@@ -1639,8 +1647,14 @@ export function hytaleToInternalBiome(
           // the bottom, and any further bands or fluids.
           output._originalEmptyBranch = mp.Empty;
         }
+        // The envelope's own settings, such as the ExportAs other files import it by
+        const { Type: _type, Solid: _solid, Empty: _empty, ...rest } = mp;
+        const envelope = Object.entries(rest).filter(([name, held]) => !name.startsWith("$") && !(name === "Skip" && held === false));
+        if (envelope.length > 0) output._solidityEnvelope = Object.fromEntries(envelope);
       } else {
         output[key] = transformNodeToInternal(mp, { parentField: "MaterialProvider" }, metadata);
+        // Saved as it came: wrapping it in a Solidity would set what fills open space
+        output._bareMaterialProvider = true;
       }
       continue;
     }

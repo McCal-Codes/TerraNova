@@ -284,12 +284,15 @@ function categoryFromNodeId(asset: V2Asset): AssetCategory | undefined {
   return typeof nodeId === "string" ? NODE_ID_CATEGORIES[inferCategoryFromNodeId(nodeId) ?? ""] : undefined;
 }
 
-/** When nothing says what it is, a name shared with a curve is a density unless it holds curves. */
+/**
+ * When nothing says what it is: a name shared with a curve is a density unless it
+ * holds curves, and so is any density name with an `Inputs` list, which only
+ * densities have ("Cache" is also a vector, a position and a curve).
+ */
 function likelyCategory(asset: V2Asset, parentFieldName?: string): AssetCategory | undefined {
-  return !(parentFieldName && FIELD_CATEGORY_PREFIX[parentFieldName])
-    && isDensityType(asset.Type)
-    && editorPrefixFromBareBundleType(asset.Type!) === "Curve"
-    && !["Curve", "Curves", "CurveA"].some((key) => key in asset)
+  if ((parentFieldName && FIELD_CATEGORY_PREFIX[parentFieldName]) || !isDensityType(asset.Type)) return undefined;
+  if (Array.isArray(asset.Inputs)) return AssetCategory.Density;
+  return editorPrefixFromBareBundleType(asset.Type!) === "Curve" && !["Curve", "Curves", "CurveA"].some((key) => key in asset)
     ? AssetCategory.Density
     : undefined;
 }

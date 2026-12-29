@@ -621,6 +621,13 @@ export const NODE_TIPS: Record<string, NodeTip[]> = {
       severity: "info",
     },
   ],
+  SelfMix: [
+    {
+      message:
+        "Blends between Other and Gauge, with Gauge also deciding how much of itself gets through. The Ratio Curve turns the Gauge value into a share: 0 or less gives only Other, 1 or more gives only Gauge, and anything between is a blend. Needs Hytale 0.9.",
+      severity: "info",
+    },
+  ],
   Min: [
     {
       message:

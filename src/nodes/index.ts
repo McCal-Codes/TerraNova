@@ -12,7 +12,7 @@ import {
   AngleNode,
   CurveMapperNode,
   SwitchNode, MixNode,
-  MinNode, MaxNode, MultiMixNode,
+  MinNode, MaxNode, MultiMixNode, SelfMixNode,
   CacheNode, SliderNode, ScaleNode,
   RotatorNode,
   ExportedDensityNode,
@@ -179,6 +179,7 @@ export const nodeTypes: Record<string, ComponentType<any>> = {
   // Mis-prefixed when density Mix was nested under a Curve/* JSON field
   "Curve:Mix": MixNode,
   MultiMix: MultiMixNode,
+  SelfMix: SelfMixNode,
   Min: MinNode,
   Max: MaxNode,
   Cache: CacheNode,

@@ -88,6 +88,7 @@ export const DENSITY_NODE_SUBCATEGORY: Record<DensityType, DensitySubcategory> =
   SwitchState: DensitySubcategory.ArithmeticCombinator,
   Mix: DensitySubcategory.ArithmeticCombinator,
   MultiMix: DensitySubcategory.ArithmeticCombinator,
+  SelfMix: DensitySubcategory.ArithmeticCombinator,
   Min: DensitySubcategory.ArithmeticCombinator,
   Max: DensitySubcategory.ArithmeticCombinator,
   AverageFunction: DensitySubcategory.ArithmeticCombinator,

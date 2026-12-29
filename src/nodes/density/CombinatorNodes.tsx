@@ -1,7 +1,7 @@
 import { memo } from "react";
 import { BaseNode, type TypedNodeProps } from "@/nodes/shared/BaseNode";
 import { AssetCategory } from "@/schema/types";
-import { densityInput, densityOutput } from "@/nodes/shared/handles";
+import { curveInput, densityInput, densityOutput } from "@/nodes/shared/handles";
 import { safeDisplay } from "@/nodes/shared/displayUtils";
 import { useCompoundHandles } from "@/hooks/useCompoundHandles";
 
@@ -42,6 +42,24 @@ export const SwitchNode = memo(function SwitchNode(props: TypedNodeProps) {
       handles={handles}
     >
       <div className="text-tn-text-muted text-center py-1">Switch</div>
+    </BaseNode>
+  );
+});
+
+const SELF_MIX_HANDLES = [
+  densityInput("Other", "Other"),
+  densityInput("Gauge", "Gauge"),
+  curveInput("RatioCurve", "Ratio Curve"),
+  densityOutput(),
+];
+export const SelfMixNode = memo(function SelfMixNode(props: TypedNodeProps) {
+  return (
+    <BaseNode
+      {...props}
+      category={AssetCategory.Density}
+      handles={SELF_MIX_HANDLES}
+    >
+      <div className="text-tn-text-muted text-center py-1">Blend Other↔Gauge by Gauge</div>
     </BaseNode>
   );
 });

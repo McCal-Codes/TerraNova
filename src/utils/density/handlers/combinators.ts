@@ -43,6 +43,21 @@ const handleMix: NodeHandler = (ctx, _fields, inputs, x, y, z) => {
 };
 
 /**
+ * `SelfMix` (0.9) blends `Other` with `Gauge`, and `Gauge` sets its own share.
+ * From `SelfMixDensity.evaluate`: ratio = RatioCurve(gauge); ratio >= 1 returns
+ * gauge without reading Other, ratio <= 0 returns other, and between the two it
+ * is other * (1 - ratio) + gauge * ratio.
+ */
+const handleSelfMix: NodeHandler = (ctx, _fields, inputs, x, y, z) => {
+  const gauge = ctx.getInput(inputs, "Gauge", x, y, z);
+  const ratio = ctx.applyCurve("RatioCurve", gauge, inputs);
+  if (ratio >= 1) return gauge;
+  const other = ctx.getInput(inputs, "Other", x, y, z);
+  if (ratio <= 0) return other;
+  return other * (1 - ratio) + gauge * ratio;
+};
+
+/**
  * Switch — pick the input whose case matches the ambient switch state.
  *
  * V2's field is `SwitchCases` (plus an optional `Default`); `SwitchStates` is a
@@ -154,6 +169,7 @@ export function buildCombinatorHandlers(): Map<string, NodeHandler> {
     ["Blend", handleMix],
     ["Switch", handleSwitch],
     ["MultiMix", handleMultiMix],
+    ["SelfMix", handleSelfMix],
     ["BlendCurve", handleBlendCurve],
   ]);
 }

@@ -80,6 +80,7 @@ export {
   MaxNode,
   AverageFunctionNode,
   MultiMixNode,
+  SelfMixNode,
 } from "./CombinatorNodes";
 
 // Transform nodes

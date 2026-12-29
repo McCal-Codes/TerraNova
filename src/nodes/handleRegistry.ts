@@ -199,6 +199,7 @@ const HANDLE_OVERRIDES: Record<string, HandleDef[]> = {
   Graph: [pointInput("CacheCellSize", "Cache Cell Size"), densityOutput()],
 
   // Multi-input blending
+  SelfMix: [densityInput("Other", "Other"), densityInput("Gauge", "Gauge"), curveInput("RatioCurve", "Ratio Curve"), densityOutput()],
   MultiMix: [densityInput("Selector", "Selector"), densityInput("Densities[0]", "Density 0"), densityInput("Densities[1]", "Density 1"), densityInput("Densities[2]", "Density 2"), densityInput("Densities[3]", "Density 3"), densityOutput()],
 
   // Cross-category density nodes

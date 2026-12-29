@@ -168,6 +168,7 @@ export const FIELD_CATEGORY_PREFIX: Record<string, string> = {
   DistanceCurve: "Curve",
   PinchCurve: "Curve",
   TwistCurve: "Curve",
+  RatioCurve: "Curve",
   RadialCurve: "Curve",
   AxialCurve: "Curve",
   Curves: "Curve",

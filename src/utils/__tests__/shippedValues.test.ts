@@ -87,6 +87,24 @@ describe("values in the game's files survive opening and saving", () => {
     expect(kept).toMatchObject({ LoadEntities: false, MoldingChildren: true });
   });
 
+  it("a SelfMix keeps its two densities and its curve under the game's names", () => {
+    const RatioCurve = { $NodeId: "Manual.Curve-1", Type: "Manual", TailMode: "Constant", Points: [{ In: 0, Out: 0 }, { In: 1, Out: 1 }] };
+    const saved = reopen({
+      $NodeId: "SelfMix.Density-1",
+      Type: "SelfMix",
+      Skip: false,
+      Other: { $NodeId: "Constant.Density-1", Type: "Constant", Skip: false, Value: 1 },
+      Gauge: { $NodeId: "Constant.Density-2", Type: "Constant", Skip: false, Value: 2 },
+      RatioCurve,
+    });
+    expect(String(saved.$NodeId)).toMatch(/^SelfMix\.Density-/);
+    expect(saved).not.toHaveProperty("Inputs");
+    expect(saved.Other).toMatchObject({ Type: "Constant", Value: 1 });
+    expect(saved.Gauge).toMatchObject({ Type: "Constant", Value: 2 });
+    expect(saved.RatioCurve).toMatchObject({ Type: "Manual", TailMode: "Constant", Points: RatioCurve.Points });
+    expect(saved.RatioCurve).not.toHaveProperty("Skip");
+  });
+
   it.each([
     ["Constant.Assignments", { Type: "Constant", ExportAs: "Trees", Prop: { Type: "Union", Props: [] } }],
     ["Weighted.Assignments", { Type: "Weighted", WeightedAssignments: [] }],

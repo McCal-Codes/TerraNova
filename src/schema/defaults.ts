@@ -106,6 +106,7 @@ const LEGACY_DENSITY: Record<string, DefaultFields> = {
   YSampled: { SampleDistance: 4.0, SampleOffset: 0.0 },
   SwitchState: { State: 0 },
   MultiMix: { Keys: [0, 1] },
+  SelfMix: {},
   Positions3D: { Scale: 100.0, Seed: "A" },
   PositionsPinch: { MaxDistance: 10, NormalizeDistance: true, HorizontalPinch: true, PositionsMaxY: 0.0001, PositionsMinY: 0 },
   PositionsTwist: { MaxDistance: 10, NormalizeDistance: true, ZeroPositionsY: false },

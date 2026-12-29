@@ -162,7 +162,7 @@ export const DENSITY_NAMED_TO_ARRAY: Record<string, string[]> = {
 const DOT_DENSITY_TYPES = new Set([
   "CurveMapper", "Cache", "BaseHeight", "Imported", "Exported",
   "Mix", "YOverride", "YValue", "Scale", "Rotator", "Slider",
-  "FastGradientWarp", "Pow", "Sqrt", "MultiMix", "Gradient",
+  "FastGradientWarp", "Pow", "Sqrt", "MultiMix", "SelfMix", "Gradient",
 ]);
 
 /** Prop types that use "TypeProp-uuid" (concatenated) instead of "Type.Prop-uuid" */
@@ -262,6 +262,9 @@ export const FIELD_TO_CATEGORY: Record<string, string> = {
   DistanceCurve: "curve",
   AngleCurve: "curve",
   TwistCurve: "curve",
+  RatioCurve: "curve",
+  Other: "density",
+  Gauge: "density",
   Mask: "blockMask",
   Positions: "position",
   PositionProvider: "position",

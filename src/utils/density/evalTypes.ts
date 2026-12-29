@@ -47,7 +47,7 @@ export const DENSITY_TYPES = new Set([
   "DistanceFromOrigin", "DistanceFromAxis", "DistanceFromPoint",
   "AngleFromOrigin", "AngleFromPoint", "HeightAboveSurface",
   "CurveMapper", "CurveFunction", "SplineFunction", "FlatCache",
-  "Conditional", "Switch", "Mix", "Blend", "MultiMix", "BlendCurve",
+  "Conditional", "Switch", "Mix", "Blend", "MultiMix", "SelfMix", "BlendCurve",
   "Min", "Max", "MinFunction", "MaxFunction", "AverageFunction",
   "Cache", "CacheOnce", "Wrap",
   "Slider", "Scale", "Rotator",

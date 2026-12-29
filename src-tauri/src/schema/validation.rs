@@ -74,6 +74,7 @@ const KNOWN_DENSITY_TYPES: &[&str] = &[
     "Amplitude",
     "Mix",
     "MultiMix",
+    "SelfMix",
     "Conditional",
     "AverageFunction",
     "Scale",

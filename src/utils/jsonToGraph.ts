@@ -22,6 +22,7 @@ const CURVE_NESTING_FIELDS = new Set([
   "DistanceCurve",
   "PinchCurve",
   "TwistCurve",
+  "RatioCurve",
   "RadialCurve",
   "AxialCurve",
 ]);

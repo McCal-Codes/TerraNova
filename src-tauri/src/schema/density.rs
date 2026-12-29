@@ -267,6 +267,16 @@ pub enum DensityType {
         inputs: Vec<Value>,
     },
 
+    /// Mixes a density with a gauge density; the gauge sets its own share through a curve (0.9).
+    SelfMix {
+        #[serde(rename = "Other", default)]
+        other: Option<Value>,
+        #[serde(rename = "Gauge", default)]
+        gauge: Option<Value>,
+        #[serde(rename = "RatioCurve", default)]
+        ratio_curve: Option<Value>,
+    },
+
     // ── Spatial Transforms ───────────────────────────────────────────
     /// Stretches/contracts the input field per axis.
     Scale {

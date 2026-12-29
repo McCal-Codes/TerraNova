@@ -66,7 +66,7 @@ const NODE_DEFAULT_CATEGORY: Record<string, string> = {
   Sum: "math", Min: "math", Max: "math", Mix: "math",
   SmoothMin: "math", SmoothMax: "math", Multiplier: "math",
   Inverter: "math", Normalizer: "math", Constant: "math",
-  Amplitude: "math", MultiMix: "math",
+  Amplitude: "math", MultiMix: "math", SelfMix: "math",
   // Filter / transform
   CurveMapper: "filter", YSampled: "filter", GradientWarp: "filter",
   FastGradientWarp: "filter", VectorWarp: "filter",

@@ -54,6 +54,7 @@ export type DensityType =
   | "Switch"
   | "Mix"
   | "MultiMix"
+  | "SelfMix"
   | "Min"
   | "Max"
   | "AverageFunction"

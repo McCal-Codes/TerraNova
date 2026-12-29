@@ -236,6 +236,8 @@ export const FIELD_TO_CATEGORY: Record<string, string> = {
   MaterialProvider: "material",
   Solid: "material",
   Empty: "material",
+  Depth: "material",
+  Space: "material",
   Low: "material",
   High: "material",
   Material: "material",

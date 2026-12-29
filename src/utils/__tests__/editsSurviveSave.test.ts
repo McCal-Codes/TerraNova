@@ -33,7 +33,6 @@ const KNOWN_ON_GAME_FILES: Record<string, string> = {
   "also changed: Position:Mesh2D.Resolution": ONE_SETTING_THREE_VALUES,
   "lost: Scanner:ColumnLinear.StepSize": NOT_IN_GAME,
   "lost: Prop:Prefab.MoldingDirection": "the choices the check switches between differ only in letter case",
-  "lost: Prop:Box.BoxBlockType": "not looked into: only the game's Runtime_Defect test file has this field",
   "other value: SimplexNoise2D.Frequency": SAVED_AS_SCALE,
   "other value: SimplexNoise3D.Frequency": SAVED_AS_SCALE,
   "other value: SimplexRidgeNoise2D.Frequency": SAVED_AS_SCALE,

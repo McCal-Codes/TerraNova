@@ -138,6 +138,9 @@ export const FIELD_CATEGORY_PREFIX: Record<string, string> = {
   Prop: "Prop",
   Solid: "Material",
   Empty: "Material",
+  // An older SpaceAndDepth form some mods still use; the game (0.8.3) no longer reads it
+  Depth: "Material",
+  Space: "Material",
   Low: "Material",
   High: "Material",
   Floor: "Pattern",

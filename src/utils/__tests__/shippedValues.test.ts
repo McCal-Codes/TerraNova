@@ -122,6 +122,11 @@ describe("values in the game's files survive opening and saving", () => {
       expect(saved).not.toHaveProperty("Limit");
     });
 
+    it("a Box prop keeps the BoxBlockType the file came with", () => {
+      const saved = reopen({ Type: "Constant", Prop: { Type: "Box", BoxBlockType: "BoxBlockType", Material: { Solid: "Soil_Dirt" } } });
+      expect(saved.Prop).toMatchObject({ Type: "Box", BoxBlockType: "BoxBlockType" });
+    });
+
     it("a Mesh2D keeps its point generator's scale and seed", () => {
       const PointGenerator = { Type: "Mesh", ScaleX: 15, ScaleY: 15, ScaleZ: 15, Seed: "Ground" };
       const Positions = { Type: "Mesh2D", PointsY: 98, PointGenerator };
@@ -138,6 +143,13 @@ describe("values in the game's files survive opening and saving", () => {
     it("keeps the ExportAs of its Solidity", () => {
       const saved = resave({ $NodeId: "SolidityMaterialProvider-1", Type: "Solidity", ExportAs: "Shared_Materials", Solid: stone, Empty: { ...stone, Material: { Solid: "Empty" } } });
       expect(saved).toMatchObject({ Type: "Solidity", ExportAs: "Shared_Materials", Solid: { Type: "Constant" } });
+    });
+
+    it("keeps an older SpaceAndDepth with Depth and Space as written", () => {
+      const Depth = { Type: "Queue", Queue: [{ Type: "Constant", Material: { Solid: "Rock_Crystal" } }] };
+      const saved = resave({ Type: "Solidity", Solid: { Type: "SpaceAndDepth", Depth, Space: stone }, Empty: stone }).Solid as Json;
+      expect(saved).toMatchObject({ Type: "SpaceAndDepth", Depth, Space: { Type: "Constant", Material: { Solid: "Rock_Stone" } } });
+      expect(saved).not.toHaveProperty("Layers");
     });
 
     it.each([["an Imported", { $NodeId: "ImportedMaterialProvider-1", Type: "Imported", Name: "Shared_Materials" }], ["a Constant", stone]])(

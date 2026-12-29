@@ -1443,6 +1443,8 @@ function inferCategoryFromParent(parentField: string): string {
     MaterialProvider: "material",
     Solid: "material",
     Empty: "material",
+    Depth: "material",
+    Space: "material",
     Low: "material",
     High: "material",
     Material: "material",

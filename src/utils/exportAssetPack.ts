@@ -387,9 +387,6 @@ function flattenEntries(entries: DirectoryEntryData[], basePath: string): { path
   return result;
 }
 
-/** TerraNova-internal field names that Hytale doesn't recognize. */
-const INTERNAL_ONLY_FIELDS = new Set(["BoxBlockType"]);
-
 /**
  * Recursively strip TerraNova-internal fields from a JSON tree.
  * Used for files already in Hytale format that may contain leftover internal fields.
@@ -397,7 +394,7 @@ const INTERNAL_ONLY_FIELDS = new Set(["BoxBlockType"]);
 function stripInternalFields(obj: Record<string, unknown>): Record<string, unknown> {
   const result: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(obj)) {
-    if (INTERNAL_ONLY_FIELDS.has(key) || key.startsWith("__")) continue;
+    if (key.startsWith("__")) continue;
     if (Array.isArray(value)) {
       result[key] = value.map((item) =>
         item && typeof item === "object" && !Array.isArray(item)

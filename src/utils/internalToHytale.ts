@@ -529,8 +529,6 @@ function transformBoxPropFields(asset: Record<string, unknown>): Record<string, 
       Solid: result.Material,
     };
   }
-  // Strip TerraNova-internal field that Hytale doesn't recognize
-  delete result.BoxBlockType;
   return result;
 }
 
@@ -600,6 +598,17 @@ function transformSpaceAndDepthFields(
     delete result.Solid;
     delete result.Empty;
     delete result.__originalMaxExpectedDepth;
+    return result;
+  }
+
+  // Nothing to build layers from (an older form with Depth and Space): saved as it came
+  if (!["DepthThreshold", "Empty", "Solid"].some((name) => name in result)) {
+    for (const name of ["Depth", "Space"]) {
+      const held = result[name];
+      if (held && typeof held === "object" && "Type" in held) {
+        result[name] = transformNode(held as V2Asset, { ...ctx, parentField: name, category: "material" });
+      }
+    }
     return result;
   }
 

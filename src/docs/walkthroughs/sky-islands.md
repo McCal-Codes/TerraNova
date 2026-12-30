@@ -105,7 +105,7 @@ Default performance settings — no changes needed:
 
 ```json
 {
-  "CustomConcurrency": -1,
+  "ConcurrencyOverride": 0,
   "BufferCapacityFactor": 0.4,
   "TargetViewDistance": 768.0,
   "TargetPlayerCount": 8.0,

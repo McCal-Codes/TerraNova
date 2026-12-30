@@ -1,4 +1,5 @@
 import { useEditorStore } from "@/stores/editorStore";
+import { BUFFER_CAPACITY_FACTOR, CONCURRENCY_OVERRIDE } from "@/schema/constraints";
 
 export function SettingsEditorView() {
   const settingsConfig = useEditorStore((s) => s.settingsConfig);
@@ -12,9 +13,9 @@ export function SettingsEditorView() {
   }
 
   const concurrencyLabel =
-    settingsConfig.CustomConcurrency === -1
+    settingsConfig.ConcurrencyOverride === CONCURRENCY_OVERRIDE.auto
       ? "Auto"
-      : `${settingsConfig.CustomConcurrency} threads`;
+      : `${settingsConfig.ConcurrencyOverride} threads`;
 
   const bufferPct = Math.round(settingsConfig.BufferCapacityFactor * 100);
 
@@ -38,9 +39,9 @@ export function SettingsEditorView() {
             </span>
             <span className="text-xl font-bold text-tn-text">{concurrencyLabel}</span>
             <span className="text-[10px] text-tn-text-muted">
-              {settingsConfig.CustomConcurrency === -1
-                ? "Using all available CPU cores"
-                : `Fixed at ${settingsConfig.CustomConcurrency} thread${settingsConfig.CustomConcurrency !== 1 ? "s" : ""}`}
+              {settingsConfig.ConcurrencyOverride === CONCURRENCY_OVERRIDE.auto
+                ? "The game picks from the available CPU cores"
+                : `Fixed at ${settingsConfig.ConcurrencyOverride} thread${settingsConfig.ConcurrencyOverride !== 1 ? "s" : ""}`}
             </span>
           </div>
 
@@ -81,7 +82,7 @@ export function SettingsEditorView() {
             <div className="w-full h-1.5 bg-tn-border rounded-full overflow-hidden mt-0.5">
               <div
                 className="h-full bg-tn-accent rounded-full transition-all"
-                style={{ width: `${Math.min(100, (settingsConfig.BufferCapacityFactor / 2.0) * 100)}%` }}
+                style={{ width: `${Math.min(100, (settingsConfig.BufferCapacityFactor / BUFFER_CAPACITY_FACTOR.max) * 100)}%` }}
               />
             </div>
             <span className="text-[10px] text-tn-text-muted">

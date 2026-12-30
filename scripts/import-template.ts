@@ -136,7 +136,7 @@ console.log(`\nWriting to ${templateDir}/`);
 // ---------------------------------------------------------------------------
 
 const defaultSettings = {
-  CustomConcurrency: -1,
+  ConcurrencyOverride: 0,
   BufferCapacityFactor: 0.4,
   TargetViewDistance: 1024.0,
   TargetPlayerCount: 8.0,

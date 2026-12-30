@@ -12,6 +12,19 @@ import { getSchemaConstraints } from "./schemaLoader";
  * NOTE: "Settings" is not in the bundle at all; its constraints are
  * entirely local.
  */
+/**
+ * ConcurrencyOverride as the game reads it (Hytale 0.8.3 and 0.9): 0 lets the game pick the
+ * thread count, and negative values are rejected. `max` is only the slider's range.
+ */
+export const CONCURRENCY_OVERRIDE = { auto: 0, max: 32 } as const;
+
+/**
+ * BufferCapacityFactor as the game reads it (Hytale 0.8.3 and 0.9): any value from 0 up,
+ * and 0.1 when a Settings file leaves it out. The game's own Settings file uses 0.15.
+ * `max` and `step` are only the slider's range; the game has no upper limit.
+ */
+export const BUFFER_CAPACITY_FACTOR = { min: 0, max: 2.0, step: 0.025, missing: 0.1 } as const;
+
 const LOCAL_OVERRIDES: Record<string, Record<string, FieldConstraint>> = {
   // Noise generators
   SimplexNoise2D: {
@@ -113,8 +126,16 @@ const LOCAL_OVERRIDES: Record<string, Record<string, FieldConstraint>> = {
 
   // Settings (not in bundle)
   Settings: {
-    CustomConcurrency: { min: -1, max: 32, message: "Must be -1 (auto) or 1-32" },
-    BufferCapacityFactor: { min: 0.1, max: 2.0, message: "Must be between 0.1 and 2.0" },
+    ConcurrencyOverride: {
+      min: CONCURRENCY_OVERRIDE.auto,
+      max: CONCURRENCY_OVERRIDE.max,
+      message: `Must be ${CONCURRENCY_OVERRIDE.auto} (auto) or 1-${CONCURRENCY_OVERRIDE.max}`,
+    },
+    BufferCapacityFactor: {
+      min: BUFFER_CAPACITY_FACTOR.min,
+      max: BUFFER_CAPACITY_FACTOR.max,
+      message: `Must be between ${BUFFER_CAPACITY_FACTOR.min} and ${BUFFER_CAPACITY_FACTOR.max}`,
+    },
     TargetViewDistance: { min: 64, max: 2048, message: "Must be between 64 and 2048" },
     TargetPlayerCount: { min: 1, max: 64, message: "Must be between 1 and 64" },
   },

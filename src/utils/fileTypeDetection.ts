@@ -30,7 +30,7 @@ export function isSettingsFile(content: Record<string, unknown>, filePath: strin
     return true;
   }
   // Content heuristic: 2+ of the 5 known settings keys (without a Type field)
-  const SETTINGS_KEYS = ["CustomConcurrency", "BufferCapacityFactor", "TargetViewDistance", "TargetPlayerCount", "StatsCheckpoints"];
+  const SETTINGS_KEYS = ["ConcurrencyOverride", "CustomConcurrency", "BufferCapacityFactor", "TargetViewDistance", "TargetPlayerCount", "StatsCheckpoints"];
   const matchCount = SETTINGS_KEYS.filter((k) => k in content).length;
   return matchCount >= 2;
 }

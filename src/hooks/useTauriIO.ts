@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
+import { readSettingsConfig, writeSettingsConfig } from "@/utils/settingsConfig";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { useProjectStore } from "@/stores/projectStore";
 import { useEditorStore } from "@/stores/editorStore";
@@ -648,13 +649,7 @@ export function useTauriIO() {
           // Settings file — flat config with no graph
           const raw = content as Record<string, unknown>;
           const store = useEditorStore.getState();
-          store.setSettingsConfig({
-            CustomConcurrency: (raw.CustomConcurrency as number) ?? -1,
-            BufferCapacityFactor: (raw.BufferCapacityFactor as number) ?? 0.4,
-            TargetViewDistance: (raw.TargetViewDistance as number) ?? 1024,
-            TargetPlayerCount: (raw.TargetPlayerCount as number) ?? 8,
-            StatsCheckpoints: Array.isArray(raw.StatsCheckpoints) ? raw.StatsCheckpoints as number[] : [],
-          });
+          store.setSettingsConfig(readSettingsConfig(raw));
           store.setEditingContext("Settings");
           store.setOriginalWrapper(raw);
           setNodes([]);
@@ -874,13 +869,7 @@ export function useTauriIO() {
             // Safety net: if path detection already flagged Settings, load as settings with defaults
             if (store.editingContext === "Settings") {
               const raw = wrapper;
-              store.setSettingsConfig({
-                CustomConcurrency: (raw.CustomConcurrency as number) ?? -1,
-                BufferCapacityFactor: (raw.BufferCapacityFactor as number) ?? 0.4,
-                TargetViewDistance: (raw.TargetViewDistance as number) ?? 1024,
-                TargetPlayerCount: (raw.TargetPlayerCount as number) ?? 8,
-                StatsCheckpoints: Array.isArray(raw.StatsCheckpoints) ? raw.StatsCheckpoints as number[] : [],
-              });
+              store.setSettingsConfig(readSettingsConfig(raw));
               store.setOriginalWrapper(raw);
               setNodes([]);
               setEdges([]);
@@ -961,13 +950,7 @@ export function useTauriIO() {
       }
 
       if (editingContext === "Settings" && settingsConfig && originalWrapper) {
-        const output: Record<string, unknown> = { ...originalWrapper };
-        output.CustomConcurrency = settingsConfig.CustomConcurrency;
-        output.BufferCapacityFactor = settingsConfig.BufferCapacityFactor;
-        output.TargetViewDistance = settingsConfig.TargetViewDistance;
-        output.TargetPlayerCount = settingsConfig.TargetPlayerCount;
-        output.StatsCheckpoints = settingsConfig.StatsCheckpoints;
-        await writeAssetFile(currentFile, output);
+        await writeAssetFile(currentFile, writeSettingsConfig(settingsConfig, originalWrapper));
         markFileSaved(currentFile);
         return;
       }

@@ -1,5 +1,5 @@
 {
-  "CustomConcurrency": -1,
+  "ConcurrencyOverride": 0,
   "BufferCapacityFactor": 0.3,
   "TargetViewDistance": 512.0,
   "TargetPlayerCount": 3.0,

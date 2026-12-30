@@ -592,7 +592,7 @@ export const FIELD_DESCRIPTIONS: Record<string, Record<string, string | FieldDes
   // SETTINGS
   // ═══════════════════════════════════════════════════════════════════════════
   Settings: {
-    CustomConcurrency: "Number of threads for worldgen. -1 = auto (uses all available cores).",
+    ConcurrencyOverride: "Number of threads for worldgen. 0 = auto (the game picks from the available cores).",
     BufferCapacityFactor: "Memory multiplier for chunk buffer allocation. Higher values use more RAM but may reduce chunk loading stalls.",
     TargetViewDistance: "Maximum render distance in blocks. Higher values generate more terrain but use more CPU/memory.",
     TargetPlayerCount: "Expected number of simultaneous players. Affects buffer pre-allocation sizing.",

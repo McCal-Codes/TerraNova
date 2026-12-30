@@ -6,6 +6,7 @@ import { useToastStore } from "@/stores/toastStore";
 import { graphToJson, detectGraphIssues } from "@/utils/graphToJson";
 import { normalizeExport, isBiomeFile, isSettingsFile, internalToHytaleBiome } from "@/utils/fileTypeDetection";
 import { isHytaleNativeFormat } from "@/utils/hytaleToInternal";
+import { writeSettingsConfig } from "@/utils/settingsConfig";
 import { exportAssetFile, copyFile, readAssetFile, listDirectory } from "@/utils/ipc";
 import { buildPropEntryFromSection } from "@/utils/propSectionAssets";
 import { sortPropSectionKeys } from "@/utils/propSectionKeys";
@@ -85,13 +86,7 @@ export function serializeCurrentFile(): Record<string, unknown> | null {
 
   // Settings files
   if (editingContext === "Settings" && settingsConfig && originalWrapper) {
-    const output: Record<string, unknown> = { ...originalWrapper };
-    output.CustomConcurrency = settingsConfig.CustomConcurrency;
-    output.BufferCapacityFactor = settingsConfig.BufferCapacityFactor;
-    output.TargetViewDistance = settingsConfig.TargetViewDistance;
-    output.TargetPlayerCount = settingsConfig.TargetPlayerCount;
-    output.StatsCheckpoints = settingsConfig.StatsCheckpoints;
-    return output;
+    return writeSettingsConfig(settingsConfig, originalWrapper);
   }
 
   // Biome files

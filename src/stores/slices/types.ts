@@ -43,7 +43,7 @@ export interface BiomeConfig {
 }
 
 export interface SettingsConfig {
-  CustomConcurrency: number;
+  ConcurrencyOverride: number;
   BufferCapacityFactor: number;
   TargetViewDistance: number;
   TargetPlayerCount: number;

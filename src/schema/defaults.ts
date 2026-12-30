@@ -91,6 +91,7 @@ const LEGACY_DENSITY: Record<string, DefaultFields> = {
   SmoothMin: {},
   SmoothMax: {},
   Pow: { Exponent: 1.0 },
+  Trig: { Function: "Sin", InputScale: 1.0 },
   Floor: {},
   Ceiling: {},
   Anchor: { Reversed: false },
@@ -105,6 +106,7 @@ const LEGACY_DENSITY: Record<string, DefaultFields> = {
   YSampled: { SampleDistance: 4.0, SampleOffset: 0.0 },
   SwitchState: { State: 0 },
   MultiMix: { Keys: [0, 1] },
+  SelfMix: {},
   Positions3D: { Scale: 100.0, Seed: "A" },
   PositionsPinch: { MaxDistance: 10, NormalizeDistance: true, HorizontalPinch: true, PositionsMaxY: 0.0001, PositionsMinY: 0 },
   PositionsTwist: { MaxDistance: 10, NormalizeDistance: true, ZeroPositionsY: false },
@@ -233,7 +235,7 @@ const LEGACY_POSITION: Record<string, DefaultFields> = {
   List: { Positions: [] },
   Mesh2D: { Resolution: 16, Jitter: 0.0 },
   Mesh3D: { Resolution: 16, Jitter: 0.0 },
-  FieldFunction: { Threshold: 0.5 },
+  FieldFunction: { Delimiters: [{ Min: 0.5, Max: 1000 }] },
   Occurrence: { Seed: "" },
   Offset: { Offset: { x: 0, y: 0, z: 0 } },
   Union: {},
@@ -265,10 +267,6 @@ const LEGACY_PROP: Record<string, DefaultFields> = {
   Density: {},
   Prefab: {
     WeightedPrefabPaths: [{ Path: "", Weight: 1 }],
-    LegacyPath: false,
-    LoadEntities: true,
-    MoldingDirection: "NONE",
-    MoldingChildren: false,
   },
   WeightedRandom: {},
   Weighted: {},
@@ -422,6 +420,37 @@ export function getLegacyDefaultsForType(typeKey: string): DefaultFields {
   return LEGACY_FLAT[resolveLegacyFlatKey(typeKey)] ?? {};
 }
 
+/**
+ * Settings the editor keeps under its own name, by the names the game's schema
+ * gives them. A new node must not carry both: the panel would show the setting
+ * twice, and a save reads only the editor's copy, so an edit to the other one
+ * was lost. editsSurviveSave.test.ts fails when a type is missing here.
+ */
+const GAME_NAMES_OF_EDITOR_FIELDS: Record<string, string[]> = {
+  Normalizer: ["FromMin", "FromMax", "ToMin", "ToMax"], // SourceRange, TargetRange
+  Scale: ["ScaleX", "ScaleY", "ScaleZ"], // Scale
+  Slider: ["SlideX", "SlideY", "SlideZ"], // Translation
+  Plane: ["PlaneNormal"], // Normal
+  "Prop:Box": ["Range"], // Size
+  "Scanner:ColumnLinear": ["MinY", "MaxY"], // Range
+};
+
+/**
+ * Settings the schema bundle still lists that the game (0.8.3) no longer reads.
+ * A new node does not get them, so a save does not write keys the server warns
+ * about. A file that already has one keeps it.
+ */
+const FIELDS_THE_GAME_DOES_NOT_READ: Record<string, string[]> = {
+  "Prop:Prefab": ["LegacyPath", "LoadEntities", "MoldingDirection", "MoldingChildren"],
+};
+
+function withoutUnwantedDefaults(typeKey: string, bundleDefaults: DefaultFields): DefaultFields {
+  const key = resolveLegacyFlatKey(typeKey);
+  const unwanted = [...(GAME_NAMES_OF_EDITOR_FIELDS[key] ?? []), ...(FIELDS_THE_GAME_DOES_NOT_READ[key] ?? [])];
+  if (unwanted.length === 0) return bundleDefaults;
+  return Object.fromEntries(Object.entries(bundleDefaults).filter(([name]) => !unwanted.includes(name)));
+}
+
 // ---------------------------------------------------------------------------
 // Primary API: getDefaults(typeKey)
 // ---------------------------------------------------------------------------
@@ -434,7 +463,7 @@ export function getLegacyDefaultsForType(typeKey: string): DefaultFields {
  */
 export function getDefaults(typeKey: string): DefaultFields {
   const legacy = getLegacyDefaultsForType(typeKey);
-  const bundleDefaults = getNodeDefaults(typeKey);
+  const bundleDefaults = withoutUnwantedDefaults(typeKey, getNodeDefaults(typeKey));
 
   // For bare keys (no prefix), the caller expects Density-category defaults.
   // If the bundle entry resolves to a different category (e.g. Curve:SmoothClamp

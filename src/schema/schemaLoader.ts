@@ -86,6 +86,47 @@ const registryNodes = (registryNodesJson as { nodes: Record<string, BundleNode> 
 
 const nodes: Record<string, BundleNode> = { ...registryNodes, ...curatedNodes };
 
+// The generated entry lists Min and Max beside Delimiters, but they belong to
+// each range inside it. Left in, a new node would carry two fields the game has
+// no use for.
+const positionFilter = nodes["PositionProvider:FieldFunction"];
+if (positionFilter) {
+  nodes["PositionProvider:FieldFunction"] = {
+    ...positionFilter,
+    fields: Object.fromEntries(
+      Object.entries(positionFilter.fields).filter(([name]) => name !== "Min" && name !== "Max"),
+    ),
+  };
+}
+
+// The game reads these older fields only when there is no Offset, and the editor always writes one.
+const positionOffset = nodes["PositionProvider:Offset"];
+if (positionOffset) {
+  nodes["PositionProvider:Offset"] = { ...positionOffset, fields: { Offset: positionOffset.fields.Offset } };
+}
+
+// The editor holds the game's `Vector` as `Value`, like its other constants.
+const constantVector = nodes["VectorProvider:Constant"];
+if (constantVector?.fields.Vector) {
+  nodes["VectorProvider:Constant"] = { ...constantVector, fields: { Value: constantVector.fields.Vector } };
+}
+
+/** "Type.Field" of every port the game reads a vector provider from. */
+const vectorProviderPorts = new Set(
+  Object.values(registryNodes).flatMap((node) =>
+    node.inputs
+      .filter((port) => port.handleType === "VectorProvider")
+      .map((port) => `${node.nodeType}.${port.id}`)),
+);
+
+/**
+ * Whether a field takes a vector provider (a typed node) rather than a plain
+ * X/Y/Z point. The same constant is written differently for the two.
+ */
+export function takesVectorProvider(bareType: string, field: string): boolean {
+  return vectorProviderPorts.has(`${bareType}.${field}`);
+}
+
 function nodeMatchesExpectedCategory(node: BundleNode, typeKey: string): boolean {
   const expected = expectedBundleCategory(typeKey);
   if (!expected) return true;

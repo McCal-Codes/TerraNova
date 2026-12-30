@@ -98,6 +98,76 @@ export const NODE_TIPS: Record<string, NodeTip[]> = {
       severity: "info",
     },
   ],
+  LessOrEqual: [
+    {
+      message:
+        "Gives 1 when A is less than or equal to B, and 0 otherwise.",
+      severity: "info",
+    },
+  ],
+  LessThan: [
+    {
+      message:
+        "Gives 1 when A is less than B, and 0 otherwise.",
+      severity: "info",
+    },
+  ],
+  GreaterOrEqual: [
+    {
+      message:
+        "Gives 1 when A is greater than or equal to B, and 0 otherwise.",
+      severity: "info",
+    },
+  ],
+  GreaterThan: [
+    {
+      message:
+        "Gives 1 when A is greater than B, and 0 otherwise.",
+      severity: "info",
+    },
+  ],
+  Equal: [
+    {
+      message:
+        "Gives 1 when A and B differ by no more than Epsilon, and 0 otherwise.",
+      severity: "info",
+    },
+  ],
+  Comparator: [
+    {
+      message:
+        "Gives -1 when A is less than B, 0 when they are equal, and 1 when A is greater.",
+      severity: "info",
+    },
+  ],
+  Selector: [
+    {
+      message:
+        "Gives the True input where Condition is anything but 0, and the False input where it is 0. All three inputs must be connected, or the game gives 0.",
+      severity: "info",
+    },
+  ],
+  Nor: [
+    {
+      message:
+        "Gives 1 when every input is 0, and 0 otherwise.",
+      severity: "info",
+    },
+  ],
+  Xor: [
+    {
+      message:
+        "Gives 1 when an odd number of inputs are anything but 0, and 0 otherwise.",
+      severity: "info",
+    },
+  ],
+  Trig: [
+    {
+      message:
+        "Multiplies the input by InputScale, then applies the chosen function. Angles are in radians.",
+      severity: "info",
+    },
+  ],
   WeightedSum: [
     {
       message:
@@ -551,6 +621,13 @@ export const NODE_TIPS: Record<string, NodeTip[]> = {
       severity: "info",
     },
   ],
+  SelfMix: [
+    {
+      message:
+        "Blends between Other and Gauge, with Gauge also deciding how much of itself gets through. The Ratio Curve turns the Gauge value into a share: 0 or less gives only Other, 1 or more gives only Gauge, and anything between is a blend. Needs Hytale 0.9.",
+      severity: "info",
+    },
+  ],
   Min: [
     {
       message:
@@ -987,7 +1064,7 @@ export const NODE_TIPS: Record<string, NodeTip[]> = {
   FieldFunction: [
     {
       message:
-        "Filters positions from a child provider — keeps only positions where the density field exceeds the Threshold.",
+        "Filters positions from a child provider — keeps only positions where the density field falls in one of the ranges.",
       severity: "info",
     },
   ],
@@ -1061,7 +1138,7 @@ export const NODE_TIPS: Record<string, NodeTip[]> = {
     },
     {
       message:
-        "WeightedPrefabPaths allows multiple prefab variants with different weights. MoldingDirection controls how the prefab adapts to terrain contours.",
+        "WeightedPrefabPaths allows multiple prefab variants with different weights.",
       severity: "info",
     },
   ],

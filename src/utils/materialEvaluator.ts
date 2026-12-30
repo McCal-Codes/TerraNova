@@ -432,6 +432,12 @@ export function evaluateMaterialGraph(
     const fields = getNodeFields(node);
     const inputs = inputEdges.get(nodeId) ?? new Map<string, string>();
 
+    // The game builds a skipped provider as one that gives no material.
+    if (fields.Skip === true) {
+      visiting.delete(nodeId);
+      return null;
+    }
+
     let result: string | null = null;
 
     switch (type) {
@@ -469,7 +475,7 @@ export function evaluateMaterialGraph(
       case "Material:DownwardDepth": {
         const maxDepth = Number(fields.MaxDepth ?? fields.Depth ?? 1);
         if (ctx.downwardDepth <= maxDepth) {
-          const inputId = getMaterialInputId(inputs, "Input");
+          const inputId = getMaterialInputId(inputs, "Material", "Input");
           result = inputId ? evaluateNode(inputId, ctx) : null;
         }
         break;
@@ -478,7 +484,7 @@ export function evaluateMaterialGraph(
       case "Material:UpwardDepth": {
         const maxDepth = Number(fields.MaxDepth ?? fields.Depth ?? 1);
         if (ctx.upwardDepth <= maxDepth) {
-          const inputId = getMaterialInputId(inputs, "Input");
+          const inputId = getMaterialInputId(inputs, "Material", "Input");
           result = inputId ? evaluateNode(inputId, ctx) : null;
         }
         break;
@@ -487,7 +493,7 @@ export function evaluateMaterialGraph(
       case "Material:DownwardSpace": {
         const maxSpace = Number(fields.MaxSpace ?? fields.Space ?? 1);
         if (ctx.spaceBelow <= maxSpace) {
-          const inputId = getMaterialInputId(inputs, "Input");
+          const inputId = getMaterialInputId(inputs, "Material", "Input");
           result = inputId ? evaluateNode(inputId, ctx) : null;
         }
         break;
@@ -496,7 +502,7 @@ export function evaluateMaterialGraph(
       case "Material:UpwardSpace": {
         const maxSpace = Number(fields.MaxSpace ?? fields.Space ?? 1);
         if (ctx.spaceAbove <= maxSpace) {
-          const inputId = getMaterialInputId(inputs, "Input");
+          const inputId = getMaterialInputId(inputs, "Material", "Input");
           result = inputId ? evaluateNode(inputId, ctx) : null;
         }
         break;
@@ -583,11 +589,19 @@ export function evaluateMaterialGraph(
       }
 
       case "Material:Striped": {
+        // The game's form: one material, on every height that is inside a stripe
+        if (Array.isArray(fields.Stripes)) {
+          const stripes = fields.Stripes as { TopY?: number; BottomY?: number }[];
+          const striped = stripes.some((stripe) => ctx.y >= Number(stripe.BottomY ?? 0) && ctx.y <= Number(stripe.TopY ?? 0));
+          const stripedId = striped ? getMaterialInputId(inputs, "Material", "Materials[0]") : undefined;
+          result = stripedId ? evaluateNode(stripedId, ctx) : null;
+          break;
+        }
         const seed = hashSeed(fields.Seed as string | number | undefined);
         const thickness = Math.max(1, Number(fields.Thickness ?? 1));
         const stripeIndex = Math.floor((ctx.y + seed) / thickness) % 2;
         const idx = stripeIndex < 0 ? stripeIndex + 2 : stripeIndex; // handle negative modulo
-        const matId = getMaterialInputId(inputs, `Materials[${idx}]`);
+        const matId = getMaterialInputId(inputs, `Materials[${idx}]`, "Material");
         result = matId ? evaluateNode(matId, ctx) : null;
         break;
       }

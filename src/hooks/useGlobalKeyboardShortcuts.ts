@@ -1,8 +1,9 @@
+import { nextViewMode } from "@/utils/viewModeCycle";
 import { useEffect } from "react";
 import { useReactFlow } from "@xyflow/react";
 import { useTauriIO } from "@/hooks/useTauriIO";
 import { useEditorStore } from "@/stores/editorStore";
-import { usePreviewStore, type ViewMode } from "@/stores/previewStore";
+import { usePreviewStore } from "@/stores/previewStore";
 import { useBridgeStore } from "@/stores/bridgeStore";
 import { useUIStore } from "@/stores/uiStore";
 import { useSettingsStore } from "@/stores/settingsStore";
@@ -109,8 +110,7 @@ export function useGlobalKeyboardShortcuts({
         if (!editingContext || editingContext === "Settings") return;
         e.preventDefault();
         const { viewMode, setViewMode } = usePreviewStore.getState();
-        const cycle: ViewMode[] = ["graph", "preview", "split"];
-        setViewMode(cycle[(cycle.indexOf(viewMode) + 1) % cycle.length]);
+        setViewMode(nextViewMode(viewMode));
         return;
       }
 

@@ -234,14 +234,22 @@ export const BaseNode = memo(function BaseNode({ id, type, data, selected, categ
           {nodeIndex !== null && <span className="opacity-60">[{nodeIndex}] </span>}
           {displayName}
           {customLabel ? (
-            <span className="block text-[9px] font-normal opacity-50">{getTypeDisplayName(nodeData.type)}</span>
+            <span className="block text-[10px] font-normal opacity-50">{getTypeDisplayName(nodeData.type)}</span>
           ) : displayName !== nodeData.type && (
-            <span className="block text-[9px] font-normal opacity-50">{nodeData.type}</span>
+            <span className="block text-[10px] font-normal opacity-50">{nodeData.type}</span>
           )}
         </div>
+        {nodeData.fields?.Skip === true && (
+          <span
+            className="shrink-0 px-1 py-px rounded text-[11px] font-bold leading-none bg-black/60 text-white"
+            title="This node is skipped: the game ignores it and everything feeding it. Turn Skip off in Properties to use it."
+          >
+            SKIPPED
+          </span>
+        )}
         {inspectorNote && (
           <span
-            className="shrink-0 px-1 py-px rounded text-[8px] font-bold leading-none"
+            className="shrink-0 px-1 py-px rounded text-[10px] font-bold leading-none"
             style={{ backgroundColor: "rgba(251, 191, 36, 0.35)", color: "#fde68a" }}
             title={inspectorNote}
           >
@@ -258,7 +266,7 @@ export const BaseNode = memo(function BaseNode({ id, type, data, selected, categ
         )}
         {isOutputNode && (
           <span
-            className="shrink-0 px-1 py-px rounded text-[8px] font-bold leading-none"
+            className="shrink-0 px-1 py-px rounded text-[10px] font-bold leading-none"
             style={{ backgroundColor: "#f59e0b", color: "#000" }}
           >
             ROOT
@@ -266,7 +274,7 @@ export const BaseNode = memo(function BaseNode({ id, type, data, selected, categ
         )}
         {isLegacy && (
           <span
-            className="shrink-0 px-1 py-px rounded text-[8px] font-bold leading-none"
+            className="shrink-0 px-1 py-px rounded text-[10px] font-bold leading-none"
             style={{ backgroundColor: deprecationTier === "legacy" ? "#d97706" : "#f59e0b", color: "#000" }}
             title={
               legacyReplacement
@@ -279,7 +287,7 @@ export const BaseNode = memo(function BaseNode({ id, type, data, selected, categ
         )}
         {isPrerelease && (
           <span
-            className="shrink-0 px-1 py-px rounded text-[8px] font-bold leading-none"
+            className="shrink-0 px-1 py-px rounded text-[10px] font-bold leading-none"
             style={{ backgroundColor: "#0e7490", color: "#fff" }}
             title="Pre-release node — only available in Hytale pre-release builds. Switch to the pre-release channel in Settings."
           >
@@ -288,7 +296,7 @@ export const BaseNode = memo(function BaseNode({ id, type, data, selected, categ
         )}
         {bridgeInfo && (
           <span
-            className="shrink-0 px-1 py-px rounded text-[8px] font-bold leading-none"
+            className="shrink-0 px-1 py-px rounded text-[10px] font-bold leading-none"
             style={{ backgroundColor: bridgeToColor ?? "#888", color: "#fff" }}
             title={`Bridge: accepts ${CATEGORY_LABELS[bridgeInfo.to] ?? bridgeInfo.to} inputs`}
           >
@@ -353,7 +361,7 @@ export const BaseNode = memo(function BaseNode({ id, type, data, selected, categ
                   <span className="font-medium text-tn-text">{showIndex ? `[${i}] ${handle.label}` : handle.label}</span>
                   <span className="text-tn-text-muted ml-1">({CATEGORY_LABELS[handle.category] ?? handle.category})</span>
                   {portDesc && (
-                    <div className="text-tn-text-muted mt-0.5 text-[9px]">{portDesc}</div>
+                    <div className="text-tn-text-muted mt-0.5 text-[10px]">{portDesc}</div>
                   )}
                 </div>
               </div>
@@ -398,7 +406,7 @@ export const BaseNode = memo(function BaseNode({ id, type, data, selected, categ
                   <span className="font-medium text-tn-text">{showOutputIndex ? `[${i}] ${handle.label}` : handle.label}</span>
                   <span className="text-tn-text-muted ml-1">({CATEGORY_LABELS[handle.category] ?? handle.category})</span>
                   {outPortDesc && (
-                    <div className="text-tn-text-muted mt-0.5 text-[9px]">{outPortDesc}</div>
+                    <div className="text-tn-text-muted mt-0.5 text-[10px]">{outPortDesc}</div>
                   )}
                 </div>
               </div>
@@ -444,7 +452,7 @@ export const BaseNode = memo(function BaseNode({ id, type, data, selected, categ
 
       {devActive && showNodeIdsOnCanvas && (
         <div
-          className="px-2 py-0.5 text-[8px] font-mono text-white/45 truncate border-t border-white/10"
+          className="px-2 py-0.5 text-[10px] font-mono text-white/45 truncate border-t border-white/10"
           title={id}
         >
           {id}

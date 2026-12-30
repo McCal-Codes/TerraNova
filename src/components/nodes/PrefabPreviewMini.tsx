@@ -15,7 +15,7 @@ export const PrefabPreviewMini = memo(function PrefabPreviewMini({ fields }: Pre
 
   if (preview.loading) {
     return (
-      <div className="w-full max-w-[200px] mx-auto aspect-[5/3] rounded border border-tn-border/60 bg-[#1c1a17] flex items-center justify-center text-[9px] text-tn-text-muted">
+      <div className="w-full max-w-[200px] mx-auto aspect-[5/3] rounded border border-tn-border/60 bg-[#1c1a17] flex items-center justify-center text-[10px] text-tn-text-muted">
         …
       </div>
     );
@@ -23,7 +23,7 @@ export const PrefabPreviewMini = memo(function PrefabPreviewMini({ fields }: Pre
 
   if (preview.error || !preview.mesh) {
     return (
-      <div className="w-full max-w-[200px] mx-auto aspect-[5/3] rounded border border-tn-border/60 bg-[#1c1a17] flex items-center justify-center text-[9px] text-tn-text-muted px-1 text-center">
+      <div className="w-full max-w-[200px] mx-auto aspect-[5/3] rounded border border-tn-border/60 bg-[#1c1a17] flex items-center justify-center text-[10px] text-tn-text-muted px-1 text-center">
         {preview.error ? "Prefab n/a" : "Prefab"}
       </div>
     );

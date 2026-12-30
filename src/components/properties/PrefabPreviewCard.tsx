@@ -57,7 +57,7 @@ export function PrefabPreviewCard({ fields }: PrefabPreviewCardProps) {
       )}
 
       {preview.resolvedPath && (
-        <p className="text-[9px] text-tn-text-muted/70 truncate" title={preview.resolvedPath}>
+        <p className="text-[10px] text-tn-text-muted/70 truncate" title={preview.resolvedPath}>
           Resolved: {preview.resolvedPath.split(/[/\\]/).slice(-3).join("/")}
         </p>
       )}

@@ -34,7 +34,7 @@ mod tests {
     #[test]
     fn settings_round_trip() {
         let json = r#"{
-            "CustomConcurrency": -1,
+            "ConcurrencyOverride": 0,
             "BufferCapacityFactor": 0.3,
             "TargetViewDistance": 512.0,
             "TargetPlayerCount": 3.0,
@@ -46,7 +46,7 @@ mod tests {
     #[test]
     fn settings_with_checkpoints() {
         let json = r#"{
-            "CustomConcurrency": 4,
+            "ConcurrencyOverride": 4,
             "BufferCapacityFactor": 0.5,
             "TargetViewDistance": 1024.0,
             "TargetPlayerCount": 10.0,

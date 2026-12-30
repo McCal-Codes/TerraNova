@@ -687,6 +687,16 @@ function extractLayersFromProvider(matProvider: Record<string, unknown>): Materi
 function parseLayerEntry(entry: Record<string, unknown>): MaterialLayer | null {
   const type = entry.Type as string | undefined;
 
+  if (type === "SpaceAndDepth" && Array.isArray(entry.Layers)) {
+    const [top, below] = entry.Layers as (Record<string, unknown> | undefined)[];
+    return {
+      type: "SpaceAndDepth",
+      depthThreshold: typeof top?.Thickness === "number" ? top.Thickness : 1,
+      emptyMaterials: parseEmptyMaterials(top?.Material as Record<string, unknown> | undefined),
+      solidMaterial: parseSolidMaterial(below?.Material as Record<string, unknown> | string | undefined),
+    };
+  }
+
   if (type === "SpaceAndDepth") {
     const depthThreshold = typeof entry.DepthThreshold === "number" ? entry.DepthThreshold : 1;
     const emptyMaterials = parseEmptyMaterials(entry.Empty as Record<string, unknown> | undefined);

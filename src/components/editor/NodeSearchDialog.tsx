@@ -238,7 +238,7 @@ export function NodeSearchDialog({ open, onClose }: NodeSearchDialogProps) {
                   <div className="flex items-center gap-1.5">
                     <span className="font-medium truncate">{result.displayType}</span>
                     {result.selected && (
-                      <span className="rounded bg-tn-accent/15 px-1 text-[9px] text-tn-accent">
+                      <span className="rounded bg-tn-accent/15 px-1 text-[10px] text-tn-accent">
                         Selected
                       </span>
                     )}

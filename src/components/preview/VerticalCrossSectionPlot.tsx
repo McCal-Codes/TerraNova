@@ -191,6 +191,8 @@ export function VerticalCrossSectionPlot() {
         Section profile (vertical wall)
       </div>
       <canvas
+        role="img"
+        aria-label="Vertical cross-section plot"
         ref={canvasRef}
         className="w-full block"
         style={{ height: 160 }}
@@ -199,7 +201,7 @@ export function VerticalCrossSectionPlot() {
       />
       {hover && (
         <div
-          className="pointer-events-none absolute z-10 px-1.5 py-0.5 rounded border border-tn-border bg-tn-panel/95 text-[9px] font-mono text-tn-text"
+          className="pointer-events-none absolute z-10 px-1.5 py-0.5 rounded border border-tn-border bg-tn-panel/95 text-[10px] font-mono text-tn-text"
           style={{ left: hover.x + 8, top: hover.y - 24 }}
         >
           Y={hover.worldY.toFixed(0)} d={hover.distance.toFixed(0)} ρ={hover.value.toFixed(2)}

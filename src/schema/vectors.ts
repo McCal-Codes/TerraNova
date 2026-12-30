@@ -21,12 +21,13 @@ export interface ConstantVector extends VectorProviderFields {
 
 export interface DensityGradientVector extends VectorProviderFields {
   Type: "DensityGradient";
-  DensityFunction?: unknown;
+  Density?: unknown;
+  SampleDistance?: number;
 }
 
 export interface CacheVector extends VectorProviderFields {
   Type: "Cache";
-  VectorProvider?: VectorProviderFields;
+  Vector?: VectorProviderFields;
 }
 
 export type AnyVectorProvider =

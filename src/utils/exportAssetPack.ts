@@ -6,10 +6,12 @@ import { useToastStore } from "@/stores/toastStore";
 import { graphToJson, detectGraphIssues } from "@/utils/graphToJson";
 import { normalizeExport, isBiomeFile, isSettingsFile, internalToHytaleBiome } from "@/utils/fileTypeDetection";
 import { isHytaleNativeFormat } from "@/utils/hytaleToInternal";
+import { writeSettingsConfig } from "@/utils/settingsConfig";
 import { exportAssetFile, copyFile, readAssetFile, listDirectory } from "@/utils/ipc";
 import { buildPropEntryFromSection } from "@/utils/propSectionAssets";
 import { sortPropSectionKeys } from "@/utils/propSectionKeys";
 import type { DirectoryEntryData } from "@/utils/ipc";
+import { migrateContentFieldsToFramework } from "@/utils/terrainPreviewLevel";
 import {
   deriveHytaleModIdentity,
   isUnderDirectory,
@@ -76,28 +78,15 @@ export function serializeCurrentFile(): Record<string, unknown> | null {
     const densityJson = graphToJson(nodes, edges);
     if (densityJson) output.Density = densityJson;
     const noiseRangeResult = normalizeExport(output, nodes, preservedNodeEditorMetadata) as Record<string, unknown>;
-    // ContentFields → Framework conversion for Hytale compatibility
-    if (Array.isArray(noiseRangeResult.ContentFields) && (!noiseRangeResult.Framework || (Array.isArray(noiseRangeResult.Framework) && noiseRangeResult.Framework.length === 0) || (typeof noiseRangeResult.Framework === "object" && Object.keys(noiseRangeResult.Framework as object).length === 0))) {
-      const entries = (noiseRangeResult.ContentFields as Record<string, unknown>[]).map((cf) => ({
-        Name: (cf.Name ?? cf.name) as string,
-        Value: (cf.Y ?? cf.y ?? cf.Value ?? cf.value) as number,
-      }));
-      noiseRangeResult.Framework = [{ Type: "DecimalConstants", Entries: entries }];
-      delete noiseRangeResult.ContentFields;
-    }
-    delete noiseRangeResult.Skip;
-    return noiseRangeResult;
+    // Legacy ContentFields heights move into Framework, where the game reads them.
+    const migrated = { ...migrateContentFieldsToFramework(noiseRangeResult) };
+    delete migrated.Skip;
+    return migrated;
   }
 
   // Settings files
   if (editingContext === "Settings" && settingsConfig && originalWrapper) {
-    const output: Record<string, unknown> = { ...originalWrapper };
-    output.CustomConcurrency = settingsConfig.CustomConcurrency;
-    output.BufferCapacityFactor = settingsConfig.BufferCapacityFactor;
-    output.TargetViewDistance = settingsConfig.TargetViewDistance;
-    output.TargetPlayerCount = settingsConfig.TargetPlayerCount;
-    output.StatsCheckpoints = settingsConfig.StatsCheckpoints;
-    return output;
+    return writeSettingsConfig(settingsConfig, originalWrapper);
   }
 
   // Biome files
@@ -393,9 +382,6 @@ function flattenEntries(entries: DirectoryEntryData[], basePath: string): { path
   return result;
 }
 
-/** TerraNova-internal field names that Hytale doesn't recognize. */
-const INTERNAL_ONLY_FIELDS = new Set(["BoxBlockType"]);
-
 /**
  * Recursively strip TerraNova-internal fields from a JSON tree.
  * Used for files already in Hytale format that may contain leftover internal fields.
@@ -403,7 +389,7 @@ const INTERNAL_ONLY_FIELDS = new Set(["BoxBlockType"]);
 function stripInternalFields(obj: Record<string, unknown>): Record<string, unknown> {
   const result: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(obj)) {
-    if (INTERNAL_ONLY_FIELDS.has(key) || key.startsWith("__")) continue;
+    if (key.startsWith("__")) continue;
     if (Array.isArray(value)) {
       result[key] = value.map((item) =>
         item && typeof item === "object" && !Array.isArray(item)
@@ -451,14 +437,7 @@ async function convertFileForExport(sourcePath: string): Promise<Record<string, 
     // NoiseRange post-processing: ContentFields → Framework, strip root Skip
     if (result.Type === "NoiseRange") {
       result = { ...result };
-      if (Array.isArray(result.ContentFields) && (!result.Framework || (Array.isArray(result.Framework) && result.Framework.length === 0) || (typeof result.Framework === "object" && Object.keys(result.Framework as object).length === 0))) {
-        const entries = (result.ContentFields as Record<string, unknown>[]).map((cf) => ({
-          Name: (cf.Name ?? cf.name) as string,
-          Value: (cf.Y ?? cf.y ?? cf.Value ?? cf.value) as number,
-        }));
-        result.Framework = [{ Type: "DecimalConstants", Entries: entries }];
-        delete result.ContentFields;
-      }
+      result = migrateContentFieldsToFramework(result);
       delete result.Skip;
     }
 

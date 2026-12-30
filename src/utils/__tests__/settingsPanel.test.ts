@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import type { SettingsConfig } from "@/stores/editorStore";
+import { BUFFER_CAPACITY_FACTOR, FIELD_CONSTRAINTS } from "@/schema/constraints";
+import {
+  readSettingsConfig as loadSettingsConfig,
+  writeSettingsConfig as saveSettingsConfig,
+} from "@/utils/settingsConfig";
 
 /**
  * Mirrors the isSettingsFile() detection logic from useTauriIO.ts.
@@ -8,41 +12,12 @@ function isSettingsFile(content: Record<string, unknown>, filePath: string): boo
   if ("Type" in content) return false;
   const pathLower = filePath.toLowerCase();
   return (pathLower.endsWith("settings.json") && pathLower.includes("settings/")) &&
-    ("CustomConcurrency" in content || "BufferCapacityFactor" in content ||
+    ("ConcurrencyOverride" in content || "CustomConcurrency" in content || "BufferCapacityFactor" in content ||
      "TargetViewDistance" in content);
 }
 
-/**
- * Mirrors the Settings load logic from useTauriIO.ts.
- */
-function loadSettingsConfig(raw: Record<string, unknown>): SettingsConfig {
-  return {
-    CustomConcurrency: (raw.CustomConcurrency as number) ?? -1,
-    BufferCapacityFactor: (raw.BufferCapacityFactor as number) ?? 0.4,
-    TargetViewDistance: (raw.TargetViewDistance as number) ?? 1024,
-    TargetPlayerCount: (raw.TargetPlayerCount as number) ?? 8,
-    StatsCheckpoints: Array.isArray(raw.StatsCheckpoints) ? raw.StatsCheckpoints as number[] : [],
-  };
-}
-
-/**
- * Mirrors the Settings save logic from useTauriIO.ts.
- */
-function saveSettingsConfig(
-  settingsConfig: SettingsConfig,
-  originalWrapper: Record<string, unknown>,
-): Record<string, unknown> {
-  const output: Record<string, unknown> = { ...originalWrapper };
-  output.CustomConcurrency = settingsConfig.CustomConcurrency;
-  output.BufferCapacityFactor = settingsConfig.BufferCapacityFactor;
-  output.TargetViewDistance = settingsConfig.TargetViewDistance;
-  output.TargetPlayerCount = settingsConfig.TargetPlayerCount;
-  output.StatsCheckpoints = settingsConfig.StatsCheckpoints;
-  return output;
-}
-
 const SAMPLE_SETTINGS = {
-  CustomConcurrency: -1,
+  ConcurrencyOverride: 0,
   BufferCapacityFactor: 0.4,
   TargetViewDistance: 1024.0,
   TargetPlayerCount: 8.0,
@@ -55,7 +30,7 @@ describe("Settings detection", () => {
   });
 
   it("rejects a typed asset file", () => {
-    const typed = { Type: "NoiseRange", CustomConcurrency: -1 };
+    const typed = { Type: "NoiseRange", ConcurrencyOverride: 0 };
     expect(isSettingsFile(typed, "/pack/Settings/Settings.json")).toBe(false);
   });
 
@@ -73,10 +48,23 @@ describe("Settings detection", () => {
   });
 });
 
+describe("BufferCapacityFactor limits", () => {
+  it("accepts the values the game's own Settings file has used", () => {
+    const limit = FIELD_CONSTRAINTS.Settings.BufferCapacityFactor;
+    // 0.15 ships with Hytale 0.8.3 and 0.9; 0.075 shipped before that.
+    for (const shipped of [0.15, 0.075, BUFFER_CAPACITY_FACTOR.missing]) {
+      expect(shipped).toBeGreaterThanOrEqual(limit.min as number);
+      expect(shipped).toBeLessThanOrEqual(limit.max as number);
+      // The slider can land on each of them exactly.
+      expect(Math.abs(shipped / BUFFER_CAPACITY_FACTOR.step - Math.round(shipped / BUFFER_CAPACITY_FACTOR.step))).toBeLessThan(1e-9);
+    }
+  });
+});
+
 describe("Settings load", () => {
   it("loads all fields from raw JSON", () => {
     const config = loadSettingsConfig(SAMPLE_SETTINGS);
-    expect(config.CustomConcurrency).toBe(-1);
+    expect(config.ConcurrencyOverride).toBe(0);
     expect(config.BufferCapacityFactor).toBe(0.4);
     expect(config.TargetViewDistance).toBe(1024.0);
     expect(config.TargetPlayerCount).toBe(8.0);
@@ -85,8 +73,9 @@ describe("Settings load", () => {
 
   it("provides defaults for missing fields", () => {
     const config = loadSettingsConfig({});
-    expect(config.CustomConcurrency).toBe(-1);
-    expect(config.BufferCapacityFactor).toBe(0.4);
+    expect(config.ConcurrencyOverride).toBe(0);
+    // The game uses 0.1 when a Settings file leaves BufferCapacityFactor out.
+    expect(config.BufferCapacityFactor).toBe(0.1);
     expect(config.TargetViewDistance).toBe(1024);
     expect(config.TargetPlayerCount).toBe(8);
     expect(config.StatsCheckpoints).toEqual([]);
@@ -121,19 +110,43 @@ describe("Settings save", () => {
 
   it("overwrites config values in output", () => {
     const config = loadSettingsConfig(SAMPLE_SETTINGS);
-    config.CustomConcurrency = 4;
+    config.ConcurrencyOverride = 4;
     config.TargetViewDistance = 512;
     const output = saveSettingsConfig(config, SAMPLE_SETTINGS);
-    expect(output.CustomConcurrency).toBe(4);
+    expect(output.ConcurrencyOverride).toBe(4);
     expect(output.TargetViewDistance).toBe(512);
+  });
+});
+
+describe("Thread setting name", () => {
+  it("reads the old CustomConcurrency name, and -1 becomes the game's auto value", () => {
+    expect(loadSettingsConfig({ CustomConcurrency: -1 }).ConcurrencyOverride).toBe(0);
+    expect(loadSettingsConfig({ CustomConcurrency: 6 }).ConcurrencyOverride).toBe(6);
+  });
+
+  it("prefers the game's name when a file has both", () => {
+    expect(loadSettingsConfig({ ConcurrencyOverride: 2, CustomConcurrency: 6 }).ConcurrencyOverride).toBe(2);
+  });
+
+  it("saves under the game's name and drops the old one", () => {
+    const old = { CustomConcurrency: 6, BufferCapacityFactor: 0.15, Extra: 1 };
+    const saved = saveSettingsConfig(loadSettingsConfig(old), old);
+    expect(saved.ConcurrencyOverride).toBe(6);
+    expect("CustomConcurrency" in saved).toBe(false);
+    expect(saved.Extra).toBe(1);
+  });
+
+  it("reads the game's own Settings file unchanged", () => {
+    const shipped = { StatsCheckpoints: [], ConcurrencyOverride: 0, BufferCapacityFactor: 0.15, TargetViewDistance: 512, TargetPlayerCount: 3 };
+    expect(saveSettingsConfig(loadSettingsConfig(shipped), shipped)).toEqual(shipped);
   });
 });
 
 describe("Settings config change", () => {
   it("updates a single field correctly", () => {
     const config = loadSettingsConfig(SAMPLE_SETTINGS);
-    const updated = { ...config, CustomConcurrency: 8 };
-    expect(updated.CustomConcurrency).toBe(8);
+    const updated = { ...config, ConcurrencyOverride: 8 };
+    expect(updated.ConcurrencyOverride).toBe(8);
     expect(updated.BufferCapacityFactor).toBe(0.4);
   });
 
@@ -152,7 +165,7 @@ describe("Settings round-trip", () => {
     const config = loadSettingsConfig(original);
 
     // Modify
-    config.CustomConcurrency = 4;
+    config.ConcurrencyOverride = 4;
     config.TargetViewDistance = 512;
     config.StatsCheckpoints = [100, 200];
 
@@ -161,7 +174,7 @@ describe("Settings round-trip", () => {
 
     // Reload
     const reloaded = loadSettingsConfig(saved as Record<string, unknown>);
-    expect(reloaded.CustomConcurrency).toBe(4);
+    expect(reloaded.ConcurrencyOverride).toBe(4);
     expect(reloaded.TargetViewDistance).toBe(512);
     expect(reloaded.StatsCheckpoints).toEqual([100, 200]);
     expect(reloaded.BufferCapacityFactor).toBe(0.4);

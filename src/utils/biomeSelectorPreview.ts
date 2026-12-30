@@ -1,8 +1,10 @@
 import type { Node, Edge } from "@xyflow/react";
 import type { BiomeRangeEntry } from "@/stores/slices/types";
 import { evaluateDensityGrid } from "@/utils/density/evaluateGrid";
+import type { EvaluationOptions } from "@/utils/densityEvaluator";
 import { resolveBiomeAt, resolveBiomeIndexAt } from "@/utils/biomeRangeDomain";
 import { biomeColor } from "@/utils/biomeRangeColors";
+import { biomeBlendAt } from "@/utils/biomeBlend";
 
 export interface BiomeSelectorMapResult {
   width: number;
@@ -13,6 +15,8 @@ export interface BiomeSelectorMapResult {
   noiseValues: Float32Array;
   /** Unique biome names in index order */
   biomeNames: string[];
+  /** World blocks covered by one pixel. */
+  blocksPerPixel: number;
 }
 
 export interface BuildBiomeSelectorMapOptions {
@@ -21,6 +25,8 @@ export interface BuildBiomeSelectorMapOptions {
   rangeMax?: number;
   defaultBiome?: string;
   rootNodeId?: string;
+  /** Seed and resolved imports, so a selector that is an Imported density evaluates. */
+  evalOptions?: EvaluationOptions;
 }
 
 function hslToRgb(hsl: string): [number, number, number] {
@@ -54,16 +60,22 @@ function hslToRgb(hsl: string): [number, number, number] {
   ];
 }
 
-export function buildBiomeSelectorMap(
+/** The selector density sampled over the map, before any range is applied. */
+export interface SelectorNoise {
+  resolution: number;
+  values: Float32Array;
+  blocksPerPixel: number;
+}
+
+/** The slow half of a selector map: evaluates the graph once per pixel. */
+export function sampleSelectorNoise(
   nodes: Node[],
   edges: Edge[],
-  ranges: BiomeRangeEntry[],
-  options?: BuildBiomeSelectorMapOptions,
-): BiomeSelectorMapResult {
+  options?: Omit<BuildBiomeSelectorMapOptions, "defaultBiome">,
+): SelectorNoise {
   const resolution = options?.resolution ?? 64;
   const rangeMin = options?.rangeMin ?? -256;
   const rangeMax = options?.rangeMax ?? 256;
-  const defaultBiome = options?.defaultBiome ?? "";
 
   const grid = evaluateDensityGrid(
     nodes,
@@ -73,39 +85,69 @@ export function buildBiomeSelectorMap(
     rangeMax,
     0,
     options?.rootNodeId,
+    options?.evalOptions,
   );
+  return { resolution, values: grid.values, blocksPerPixel: (rangeMax - rangeMin) / resolution };
+}
 
+/** The fast half: gives every sample its biome, so moving a range needs no new sampling. */
+export function classifySelectorNoise(
+  noise: SelectorNoise,
+  ranges: BiomeRangeEntry[],
+  defaultBiome = "",
+): BiomeSelectorMapResult {
+  const { resolution, values, blocksPerPixel } = noise;
   const biomeNames = [...ranges.map((r) => r.Biome)];
   if (defaultBiome && !biomeNames.includes(defaultBiome)) {
     biomeNames.push(defaultBiome);
   }
 
   const biomeIndices = new Int16Array(resolution * resolution);
-  const nameToIndex = new Map<string, number>();
-  ranges.forEach((r, i) => nameToIndex.set(r.Biome, i));
-
-  for (let i = 0; i < grid.values.length; i++) {
-    const noise = grid.values[i];
-    const idx = resolveBiomeIndexAt(noise, ranges);
-    biomeIndices[i] = idx ?? -1;
+  for (let i = 0; i < values.length; i++) {
+    biomeIndices[i] = resolveBiomeIndexAt(values[i], ranges) ?? -1;
   }
 
   return {
     width: resolution,
     height: resolution,
     biomeIndices,
-    noiseValues: grid.values,
+    noiseValues: values,
     biomeNames,
+    blocksPerPixel,
   };
+}
+
+export function buildBiomeSelectorMap(
+  nodes: Node[],
+  edges: Edge[],
+  ranges: BiomeRangeEntry[],
+  options?: BuildBiomeSelectorMapOptions,
+): BiomeSelectorMapResult {
+  return classifySelectorNoise(sampleSelectorNoise(nodes, edges, options), ranges, options?.defaultBiome);
 }
 
 export function biomeSelectorMapToImageData(
   map: BiomeSelectorMapResult,
   ranges: BiomeRangeEntry[],
   defaultBiome: string,
+  /** The structure's transition distance in blocks; borders fade across it as in game. */
+  transitionDistance = 0,
 ): ImageData {
   const { width, height, biomeIndices } = map;
   const data = new Uint8ClampedArray(width * height * 4);
+  const rgbByBiome = new Map<string, [number, number, number]>();
+  const rgbOf = (name: string) => {
+    let rgb = rgbByBiome.get(name);
+    if (!rgb) {
+      rgb = hslToRgb(biomeColor(name));
+      rgbByBiome.set(name, rgb);
+    }
+    return rgb;
+  };
+  // The blend works in pixels here, so the distance is converted once.
+  const transitionPixels = map.blocksPerPixel > 0 ? transitionDistance / map.blocksPerPixel : 0;
+  const noiseAt = (x: number, y: number) =>
+    map.noiseValues[Math.max(0, Math.min(height - 1, y)) * width + Math.max(0, Math.min(width - 1, x))] ?? 0;
 
   for (let i = 0; i < biomeIndices.length; i++) {
     const idx = biomeIndices[i];
@@ -113,7 +155,18 @@ export function biomeSelectorMapToImageData(
       idx >= 0 && idx < ranges.length
         ? ranges[idx].Biome
         : defaultBiome || "default";
-    const [r, g, b] = hslToRgb(biomeColor(biomeName));
+    let [r, g, b] = rgbOf(biomeName);
+    if (transitionPixels > 0) {
+      const blend = biomeBlendAt(noiseAt, ranges, defaultBiome || "default", transitionPixels, i % width, Math.floor(i / width));
+      if (blend.secondary) {
+        // Colours mix by their squares, which is how the game's tint blends.
+        const other = rgbOf(blend.secondary);
+        const w = blend.secondaryWeight;
+        r = Math.sqrt((1 - w) * r * r + w * other[0] * other[0]);
+        g = Math.sqrt((1 - w) * g * g + w * other[1] * other[1]);
+        b = Math.sqrt((1 - w) * b * b + w * other[2] * other[2]);
+      }
+    }
     const o = i * 4;
     data[o] = r;
     data[o + 1] = g;
@@ -138,4 +191,56 @@ export function biomeAtMapPixel(
   const index = resolveBiomeIndexAt(noise, ranges);
   const biome = index !== null ? ranges[index].Biome : resolveBiomeAt(noise, ranges, defaultBiome);
   return { biome, noise, index };
+}
+
+export interface SampledBiomeShare {
+  /** Index into `ranges`, or null for pixels no range claimed. */
+  index: number | null;
+  biome: string;
+  /** Fraction of sampled pixels, 0..1. */
+  share: number;
+  isFallback: boolean;
+}
+
+/**
+ * How much of the sampled map each range actually covers.
+ *
+ * This is a different number from a range's band width on the selector axis:
+ * a wide band the noise rarely reaches covers little of the map, and pixels
+ * outside every band go to the fallback (`DefaultBiome`). Returns one entry
+ * per range in order, then a fallback entry when any pixel is unclaimed.
+ */
+export function sampledBiomeShare(
+  map: Pick<BiomeSelectorMapResult, "biomeIndices">,
+  ranges: Pick<BiomeRangeEntry, "Biome">[],
+  defaultBiome: string,
+): SampledBiomeShare[] {
+  const total = map.biomeIndices.length;
+  const counts = new Array<number>(ranges.length).fill(0);
+  let fallback = 0;
+  for (let i = 0; i < total; i++) {
+    const idx = map.biomeIndices[i];
+    if (idx >= 0 && idx < ranges.length) counts[idx]++;
+    else fallback++;
+  }
+
+  const shares: SampledBiomeShare[] = ranges.map((r, index) => ({
+    index,
+    biome: r.Biome,
+    share: total > 0 ? counts[index] / total : 0,
+    isFallback: false,
+  }));
+  if (fallback > 0) {
+    shares.push({ index: null, biome: defaultBiome, share: fallback / total, isFallback: true });
+  }
+  return shares;
+}
+
+/** A share as a label: "0%" only when it is exactly zero, "<1%" for a sliver. */
+export function formatSharePercent(share: number): string {
+  if (share <= 0) return "0%";
+  const pct = share * 100;
+  if (pct < 1) return "<1%";
+  if (pct > 99 && share < 1) return ">99%";
+  return `${Math.round(pct)}%`;
 }

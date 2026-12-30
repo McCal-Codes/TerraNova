@@ -48,7 +48,7 @@ export function Controls2D() {
         step={16}
         onChange={setResolution}
       />
-      <p className="text-[9px] text-tn-text-muted -mt-1 mb-1 leading-snug">
+      <p className="text-[10px] text-tn-text-muted -mt-1 mb-1 leading-snug">
         Scroll zoom raises eval resolution up to 256² when zoomed in; zoom out uses fewer samples.
       </p>
       <SliderField label="Range min" value={rangeMin} min={-256} max={0} step={1} onChange={(v) => setRange(v, rangeMax)} />
@@ -63,7 +63,7 @@ export function Controls2D() {
           {mapStyle === "hytale" && !parseMapColor(biomeMapColor) ? (
             // Worth saying out loud: a missing MapColor is a real gap in the
             // biome, and the grey it falls back to is not what the game draws.
-            <p className="text-[9px] leading-snug text-tn-text-muted">
+            <p className="text-[10px] leading-snug text-tn-text-muted">
               This biome has no <code>MapColor</code>, so the map is drawn in neutral grey.
             </p>
           ) : null}

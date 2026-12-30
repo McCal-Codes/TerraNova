@@ -18,6 +18,7 @@ import type { VoxelMaterial } from "@/utils/voxelExtractor";
 import { useDraggableHudPosition } from "@/hooks/useDraggableHudPosition";
 import { hudAbsoluteStyle } from "@/utils/hudPositionStyle";
 import { PreviewSceneCameraFit } from "./PreviewSceneCameraFit";
+import { describeWorldDataSource } from "@/utils/worldDataSource";
 import { Vector2, MathUtils } from "three";
 import { VoxelMeshGroup } from "./VoxelMeshGroup";
 import { buildCutawayClipPlane } from "@/utils/previewCutaway";
@@ -180,12 +181,45 @@ const VoxelScene = memo(function VoxelScene({ wireframe }: { wireframe: boolean 
       {showWaterPlane && <FluidPlane />}
       {showFog3D && <HytaleFog />}
       {showSky3D && <HytaleSky />}
-      <CameraPresets />
+      <CameraPresets info={<VoxelInfoBadges />} />
 
       <PostProcessing />
     </>
   );
 });
+
+/**
+ * Viewport facts (data source, voxel count). Rendered inside the camera
+ * presets' stack so the two share one layout and cannot overlap.
+ */
+function VoxelInfoBadges() {
+  const mode = usePreviewStore((s) => s.mode);
+  const worldDataSource = usePreviewStore((s) => s.worldDataSource);
+  const surfaceVoxelCount = usePreviewStore((s) => s.surfaceVoxelCount);
+  // Shown in the viewport so the source stays visible with the controls collapsed.
+  const worldSourceInfo = mode === "world" ? describeWorldDataSource(worldDataSource) : null;
+
+  return (
+    <>
+      {worldSourceInfo && (
+        <div
+          className={`px-2 py-1 text-[11px] ${previewHudBadgeClass}`}
+          title={`Terrain: ${worldSourceInfo.detail}`}
+        >
+          <span className="text-tn-text-muted">Source: </span>
+          <span className={worldSourceInfo.fromSave ? "text-emerald-400" : "text-amber-400"}>
+            {worldSourceInfo.short}
+          </span>
+        </div>
+      )}
+      {surfaceVoxelCount != null && surfaceVoxelCount > 0 && (
+        <div className={`px-2 py-1 font-mono text-[11px] tabular-nums text-tn-text-muted ${previewHudBadgeClass}`}>
+          {surfaceVoxelCount.toLocaleString()} surface voxels
+        </div>
+      )}
+    </>
+  );
+}
 
 /* ── Main export ──────────────────────────────────────────────────── */
 
@@ -202,7 +236,6 @@ export function VoxelPreview3D({ onCanvasRef }: { onCanvasRef?: (el: HTMLCanvasE
     voxelError,
     voxelPalette,
     hiddenVoxelMaterialNames,
-    surfaceVoxelCount,
   } = usePreviewStore(
     useShallow((s) => ({
       showVoxelWireframe: s.showVoxelWireframe,
@@ -216,7 +249,6 @@ export function VoxelPreview3D({ onCanvasRef }: { onCanvasRef?: (el: HTMLCanvasE
       voxelError: s.voxelError,
       voxelPalette: s.voxelPalette,
       hiddenVoxelMaterialNames: s.hiddenVoxelMaterialNames,
-      surfaceVoxelCount: s.surfaceVoxelCount,
     })),
   );
   const activeMeshLength = (mode === "prefab" ? prefabMeshData : voxelMeshData)?.length ?? 0;
@@ -276,7 +308,7 @@ export function VoxelPreview3D({ onCanvasRef }: { onCanvasRef?: (el: HTMLCanvasE
       {/* Loading indicator */}
       {isVoxelLoading && !voxelMeshData && (
         <div className={`absolute top-2 left-2 z-10 flex items-center gap-1.5 px-2 py-1 text-xs text-tn-text-muted ${previewHudPanelClass}`}>
-          <span className="inline-block w-3 h-3 border-2 border-tn-accent border-t-transparent rounded-full animate-spin" />
+          <span className="inline-block w-3 h-3 border-2 border-tn-accent border-t-transparent rounded-full animate-spin motion-reduce:animate-none" aria-hidden />
           Evaluating volume{voxelEvalProgressRes != null ? ` (${voxelEvalProgressRes}³)` : ""}…
         </div>
       )}
@@ -285,13 +317,6 @@ export function VoxelPreview3D({ onCanvasRef }: { onCanvasRef?: (el: HTMLCanvasE
           {voxelDisplayedRes != null && voxelDisplayedRes < voxelEvalProgressRes
             ? `${voxelDisplayedRes}³ preview · refining to ${voxelEvalProgressRes}³…`
             : `Refining to ${voxelEvalProgressRes}³…`}
-        </div>
-      )}
-
-      {/* Voxel count */}
-      {surfaceVoxelCount != null && surfaceVoxelCount > 0 && (
-        <div className={`absolute bottom-2 left-2 z-10 px-2 py-1 font-mono text-[10px] text-tn-text-muted ${previewHudBadgeClass}`}>
-          {surfaceVoxelCount.toLocaleString()} surface voxels
         </div>
       )}
 

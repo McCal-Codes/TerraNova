@@ -49,6 +49,7 @@ export function InlineCurveField({
       <div className="flex flex-col gap-1">
         <label className="text-[10px] uppercase tracking-wide text-tn-text-muted">Type</label>
         <select
+          aria-label="Curve type"
           value={curveType}
           onChange={(e) => handleTypeChange(e.target.value)}
           className="px-2 py-1 text-xs text-tn-text bg-tn-bg border border-tn-border rounded focus:outline-none focus:border-tn-accent/60"

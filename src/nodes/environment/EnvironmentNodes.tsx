@@ -1,5 +1,6 @@
 import { memo } from "react";
 import { BaseNode, type TypedNodeProps } from "@/nodes/shared/BaseNode";
+import { getHandles } from "@/nodes/handleRegistry";
 import { AssetCategory } from "@/schema/types";
 import { safeDisplay } from "@/nodes/shared/displayUtils";
 import { SchemaFields } from "@/nodes/shared/SchemaFields";
@@ -263,7 +264,7 @@ export const DensityDelimitedTintNode = memo(function DensityDelimitedTintNode(p
 export const RandomDirectionalityNode = memo(function RandomDirectionalityNode(props: TypedNodeProps) {
   const data = props.data;
   return (
-    <BaseNode {...props} category={AssetCategory.Directionality} handles={HANDLES_DIR_OUT}>
+    <BaseNode {...props} category={AssetCategory.Directionality} handles={getHandles("Directionality:Random")}>
       <SchemaFields typeKey={data.type} fields={data.fields} />
     </BaseNode>
   );
@@ -272,7 +273,7 @@ export const RandomDirectionalityNode = memo(function RandomDirectionalityNode(p
 export const PatternDirectionalityNode = memo(function PatternDirectionalityNode(props: TypedNodeProps) {
   const data = props.data;
   return (
-    <BaseNode {...props} category={AssetCategory.Directionality} handles={HANDLES_DIR_PATTERN}>
+    <BaseNode {...props} category={AssetCategory.Directionality} handles={getHandles("Directionality:Pattern")}>
       <SchemaFields typeKey={data.type} fields={data.fields} />
     </BaseNode>
   );

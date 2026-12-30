@@ -22,7 +22,7 @@ function SceneSwatch({ label, color }: { label: string; color: string }) {
         style={{ backgroundColor: color }}
         aria-hidden
       />
-      <span className="truncate text-[9px] uppercase tracking-wider text-tn-text-muted">{label}</span>
+      <span className="truncate text-[10px] uppercase tracking-wider text-tn-text-muted">{label}</span>
     </div>
   );
 }

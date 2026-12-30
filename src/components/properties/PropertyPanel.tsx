@@ -29,6 +29,7 @@ import { PropPlacementGrid } from "./PropPlacementGrid";
 import { WeightedAssignmentsField } from "./WeightedAssignmentsField";
 import type { WeightedAssignmentEntry } from "@/utils/weightedAssignmentSummary";
 import { AssignmentDelimitersField } from "./AssignmentDelimitersField";
+import { PositionFilterRangesField, type PositionFilterRange } from "./PositionFilterRangesField";
 import { MaterialFieldFunctionBandsField } from "./MaterialFieldFunctionBandsField";
 import { ColumnPropFields } from "./ColumnPropFields";
 import { mergeColumnPropFields } from "@/utils/columnPropHelpers";
@@ -575,9 +576,11 @@ export function PropertyPanel() {
   const isColumnPropNode = selectedNode.type === "Prop:Column" || typeName === "Column";
   const isWeightedAssignmentNode =
     selectedNode.type === "Assignment:Weighted" || typeName === "Weighted";
+  // Its ranges look like assignment bands (Min and Max, no material) but hold nothing else.
+  const isPositionFilterNode = rfType === "Position:FieldFunction";
   const isAssignmentFieldFunctionNode =
     selectedNode.type === "Assignment:FieldFunction"
-    || (typeName === "FieldFunction" && delimiterUsesAssignmentBands(fields.Delimiters));
+    || (typeName === "FieldFunction" && !isPositionFilterNode && delimiterUsesAssignmentBands(fields.Delimiters));
   const isMaterialFieldFunctionNode =
     typeName === "FieldFunction"
     && !isAssignmentFieldFunctionNode
@@ -604,7 +607,10 @@ export function PropertyPanel() {
     isColumnPropNode,
     isPrefabNode,
   };
-  const skipPropertyField = (key: string) => shouldSkipPropertyField(key, fieldVisibility);
+  // A connected node takes the place of the value typed here, so there is nothing to edit.
+  const isFieldConnected = (key: string) =>
+    edges.some((e) => e.target === selectedNodeId && e.targetHandle === key);
+  const skipPropertyField = (key: string) => shouldSkipPropertyField(key, fieldVisibility) || isFieldConnected(key);
   const orderedFieldKeys = getOrderedFieldKeys(typeKey, fields, skipPropertyField);
   const visibleFieldKeys = orderedFieldKeys.filter((key) =>
     matchesFieldFilter(key, getFieldDisplayName(typeKey, key), fieldFilter),
@@ -743,7 +749,7 @@ export function PropertyPanel() {
       {helpMode && (
         <div className="text-[10px] px-2 py-1.5 rounded border bg-tn-accent/10 border-tn-accent/30 text-tn-accent flex items-center gap-1.5">
           <span className="font-bold">?</span>
-          <span>Help mode active — click any field for extended docs. Press <kbd className="px-1 py-0.5 bg-tn-accent/20 rounded text-[9px]">?</kbd> to exit.</span>
+          <span>Help mode active — click any field for extended docs. Press <kbd className="px-1 py-0.5 bg-tn-accent/20 rounded text-[10px]">?</kbd> to exit.</span>
         </div>
       )}
 
@@ -1179,6 +1185,19 @@ export function PropertyPanel() {
               <TintDelimitersField
                 delimiters={delimiters}
                 onChange={(next) => handleContinuousChange("Delimiters", next)}
+                onBlur={handleBlur}
+              />
+            </FieldWrapper>
+          );
+        }
+        if (Array.isArray(value) && key === "Delimiters" && isPositionFilterNode) {
+          return (
+            <FieldWrapper key={key} issue={issue} helpMode={helpMode} onHelpClick={handleHelpClick} extendedDesc={isExpanded ? extendedDesc : undefined} onReset={onResetField}>
+              <PositionFilterRangesField
+                ranges={value as PositionFilterRange[]}
+                description={description}
+                onEdit={(next) => handleContinuousChange(key, next)}
+                onCommit={(next) => handleDiscreteChange(key, next)}
                 onBlur={handleBlur}
               />
             </FieldWrapper>
@@ -1724,6 +1743,7 @@ function EnvironmentDelimitersField({
                   }`}
                 />
                 <select
+                  aria-label="Provider type"
                   value={selectedTypeValue}
                   onChange={(event) => {
                     if (!isDelimiterEnvironmentProviderType(event.target.value)) return;

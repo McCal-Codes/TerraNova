@@ -90,6 +90,7 @@ export function SimplePackWizardForm({
         hint={templatesLoading ? "Loading bundled templates…" : undefined}
       >
         <select
+          aria-label="Biome template"
           value={state.biomeTemplate}
           onChange={(e) => onChange(patchBiomeTemplateSelection(e.target.value))}
           disabled={templatesLoading && biomeTemplates.length <= 1}
@@ -111,6 +112,7 @@ export function SimplePackWizardForm({
         hint="Usually matches the biome template; change only if you know the pairing."
       >
         <select
+          aria-label="World structure template"
           value={state.worldStructureTemplate}
           onChange={(e) => onChange({ worldStructureTemplate: e.target.value })}
           className={wizardSelectClass}

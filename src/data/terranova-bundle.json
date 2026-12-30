@@ -5712,7 +5712,7 @@
       "subcategory": "",
       "description": "Caches vector values from a child provider.",
       "fields": {
-        "VectorProvider": {
+        "Vector": {
           "type": "VectorProviderAsset",
           "required": true,
           "default": null,
@@ -5721,9 +5721,9 @@
       },
       "inputs": [
         {
-          "id": "VectorProvider",
+          "id": "Vector",
           "handleType": "VectorProvider",
-          "label": "VectorProvider"
+          "label": "Vector"
         }
       ],
       "outputs": [

@@ -74,6 +74,7 @@ const KNOWN_DENSITY_TYPES: &[&str] = &[
     "Amplitude",
     "Mix",
     "MultiMix",
+    "SelfMix",
     "Conditional",
     "AverageFunction",
     "Scale",
@@ -397,32 +398,40 @@ fn validate_settings(
     obj: &serde_json::Map<String, Value>,
     errors: &mut Vec<ValidationError>,
 ) {
-    if let Some(cc) = obj.get("CustomConcurrency") {
+    if let Some(cc) = obj.get("ConcurrencyOverride") {
         if let Some(n) = cc.as_i64() {
-            if n < -1 {
+            if n < 0 {
                 errors.push(ValidationError {
                     file: file_path.to_string(),
-                    field: "CustomConcurrency".to_string(),
-                    message: "CustomConcurrency must be >= -1".to_string(),
+                    field: "ConcurrencyOverride".to_string(),
+                    message: "ConcurrencyOverride must be >= 0 (0 = auto)".to_string(),
                     severity: Severity::Error,
                 });
             } else if n > 256 {
                 errors.push(ValidationError {
                     file: file_path.to_string(),
-                    field: "CustomConcurrency".to_string(),
-                    message: "CustomConcurrency must be <= 256".to_string(),
+                    field: "ConcurrencyOverride".to_string(),
+                    message: "ConcurrencyOverride must be <= 256".to_string(),
                     severity: Severity::Warning,
                 });
             }
         }
     }
+    if obj.contains_key("CustomConcurrency") {
+        errors.push(ValidationError {
+            file: file_path.to_string(),
+            field: "CustomConcurrency".to_string(),
+            message: "The game does not read CustomConcurrency; its name is ConcurrencyOverride. Saving this file in TerraNova renames it.".to_string(),
+            severity: Severity::Warning,
+        });
+    }
     if let Some(bcf) = obj.get("BufferCapacityFactor") {
         if let Some(n) = bcf.as_f64() {
-            if n <= 0.0 {
+            if n < 0.0 {
                 errors.push(ValidationError {
                     file: file_path.to_string(),
                     field: "BufferCapacityFactor".to_string(),
-                    message: "BufferCapacityFactor must be > 0".to_string(),
+                    message: "BufferCapacityFactor must be >= 0".to_string(),
                     severity: Severity::Error,
                 });
             }
@@ -593,7 +602,7 @@ mod validation_tests {
     #[test]
     fn valid_settings() {
         let json: Value = serde_json::from_str(
-            r#"{"CustomConcurrency": -1, "BufferCapacityFactor": 0.3, "TargetViewDistance": 512.0}"#,
+            r#"{"ConcurrencyOverride": 0, "BufferCapacityFactor": 0.3, "TargetViewDistance": 512.0}"#,
         )
         .unwrap();
         let errors = validate_asset("Settings/Settings.json", &json);
@@ -620,19 +629,32 @@ mod validation_tests {
     #[test]
     fn invalid_settings_concurrency() {
         let json: Value =
-            serde_json::from_str(r#"{"CustomConcurrency": -5, "BufferCapacityFactor": 0.3}"#)
+            serde_json::from_str(r#"{"ConcurrencyOverride": -5, "BufferCapacityFactor": 0.3}"#)
                 .unwrap();
         let errors = validate_asset("Settings/Settings.json", &json);
-        assert!(errors.iter().any(|e| e.field == "CustomConcurrency"));
+        assert!(errors.iter().any(|e| e.field == "ConcurrencyOverride"));
+    }
+
+    #[test]
+    fn settings_old_concurrency_name_is_warned() {
+        let json: Value =
+            serde_json::from_str(r#"{"CustomConcurrency": -1, "BufferCapacityFactor": 0.3}"#)
+                .unwrap();
+        let errors = validate_asset("Settings/Settings.json", &json);
+        let warn = errors.iter().find(|e| e.field == "CustomConcurrency");
+        assert_eq!(
+            warn.expect("expected a warning for the old name").severity,
+            crate::schema::validation::Severity::Warning
+        );
     }
 
     #[test]
     fn settings_concurrency_over_256_is_warned() {
         let json: Value =
-            serde_json::from_str(r#"{"CustomConcurrency": 512, "BufferCapacityFactor": 0.3}"#)
+            serde_json::from_str(r#"{"ConcurrencyOverride": 512, "BufferCapacityFactor": 0.3}"#)
                 .unwrap();
         let errors = validate_asset("Settings/Settings.json", &json);
-        let cc_warn = errors.iter().find(|e| e.field == "CustomConcurrency");
+        let cc_warn = errors.iter().find(|e| e.field == "ConcurrencyOverride");
         assert!(cc_warn.is_some(), "expected warning for concurrency > 256");
         assert_eq!(
             cc_warn.unwrap().severity,
@@ -643,11 +665,11 @@ mod validation_tests {
     #[test]
     fn settings_concurrency_of_256_is_valid() {
         let json: Value =
-            serde_json::from_str(r#"{"CustomConcurrency": 256, "BufferCapacityFactor": 0.3, "TargetViewDistance": 512.0}"#)
+            serde_json::from_str(r#"{"ConcurrencyOverride": 256, "BufferCapacityFactor": 0.3, "TargetViewDistance": 512.0}"#)
                 .unwrap();
         let errors = validate_asset("Settings/Settings.json", &json);
         assert!(
-            !errors.iter().any(|e| e.field == "CustomConcurrency"),
+            !errors.iter().any(|e| e.field == "ConcurrencyOverride"),
             "256 should be valid"
         );
     }

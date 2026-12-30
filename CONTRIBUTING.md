@@ -86,8 +86,16 @@ That runs: `lint`, `build`, `vitest`, `docs:check`, `changelog:check`, `cargo fm
 |--------|-------------|
 | Tauri shell, IPC, filesystem, updater | `pnpm tauri build --no-sign` |
 | UI/runtime behavior | Manual smoke in `pnpm tauri dev` |
-| Hytale import/export | `pnpm exec vitest run src/utils/__tests__/biomeRoundTrip.test.ts src/utils/__tests__/endToEndExport.test.ts` |
+| Hytale import/export | `pnpm exec vitest run src/utils/__tests__/biomeRoundTrip.test.ts src/utils/__tests__/endToEndExport.test.ts src/utils/__tests__/editsSurviveSave.test.ts` |
 | User-facing features or fixes | Add bullets under `## Unreleased` in [docs/CHANGELOG.md](docs/CHANGELOG.md) |
+
+**How tests are grouped.** `vitest.config.ts` sorts every test file into one of three groups by what it contains, so most files skip the cost of a simulated browser:
+
+- `.tsx` tests, and `.ts` tests that start with `// @vitest-environment jsdom`, get a browser. Add that comment when a `.ts` test needs `window`, `document`, `localStorage` or `renderHook`.
+- `.ts` tests that call `vi.mock`, `vi.doMock`, `vi.resetModules`, `vi.stubGlobal` or `vi.stubEnv` each get their own copy of every module.
+- Every other `.ts` test shares modules with the rest of its worker. Such a test must leave shared state (stores, caches) as it found it.
+
+`editsSurviveSave.test.ts` changes one setting at a time on every node type and saves. When it fails after an import or export change, either the edit is being lost (fix it) or the new behavior is intended (add it to the list in that file with the reason).
 
 CI (`.github/workflows/ci.yml`) runs `pnpm validate` plus a bridge-plugin jar build on every PR to `main`/`master`.
 

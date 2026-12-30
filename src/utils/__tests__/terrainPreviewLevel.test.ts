@@ -6,6 +6,8 @@ import {
   discoverContentFieldsForBiome,
   inferBiomeNameFromFile,
   parseContentFieldsFromWorldStructure,
+  migrateContentFieldsToFramework,
+  withBaseHeights,
   resolveTerrainReferenceLevels,
   expandVoxelYBoundsToIncludeSurface,
   sampleTerrainSurfaceCrossings,
@@ -24,6 +26,26 @@ function makeNode(id: string, type: string, fields: Record<string, unknown> = {}
 }
 
 describe("parseContentFieldsFromWorldStructure", () => {
+  it("reads Framework DecimalConstants, the layout Hytale 0.8.1 uses, and prefers them", () => {
+    const fields = parseContentFieldsFromWorldStructure({
+      ContentFields: [
+        { Name: "Base", Y: 64 },
+        { Name: "Legacy", Y: 7 },
+      ],
+      Framework: [
+        { Type: "Positions", Entries: [{ Name: "Spawns" }] },
+        {
+          Type: "DecimalConstants",
+          Entries: [
+            { Name: "Base", Value: 100 },
+            { Name: "Water", Value: 90 },
+          ],
+        },
+      ],
+    });
+    expect(fields).toEqual({ Base: 100, Water: 90, Legacy: 7 });
+  });
+
   it("reads Hytale { Name, Y } ContentFields", () => {
     const fields = parseContentFieldsFromWorldStructure({
       ContentFields: [
@@ -317,5 +339,83 @@ describe("path helpers", () => {
   it("infers biome name from wrapper or filename", () => {
     expect(inferBiomeNameFromFile({ Name: "Custom" }, "Biomes/MyBiome.json")).toBe("Custom");
     expect(inferBiomeNameFromFile({}, "Biomes/MyBiome.json")).toBe("MyBiome");
+  });
+});
+
+describe("withBaseHeights", () => {
+  it("updates the Framework entry the game reads and leaves other Framework parts alone", () => {
+    const ws = {
+      Framework: [
+        { Type: "Positions", Entries: [{ Name: "Spawns" }] },
+        { Type: "DecimalConstants", Entries: [{ Name: "Base", Value: 100 }, { Name: "Water", Value: 90 }] },
+      ],
+    };
+    const next = withBaseHeights(ws, { Base: 120 });
+    expect(parseContentFieldsFromWorldStructure(next)).toEqual({ Base: 120, Water: 90 });
+    expect((next.Framework as unknown[])[0]).toEqual(ws.Framework[0]);
+    // The input is not mutated.
+    expect(parseContentFieldsFromWorldStructure(ws)).toEqual({ Base: 100, Water: 90 });
+  });
+
+  it("adds a DecimalConstants block when there is none and drops the legacy entry of the same name", () => {
+    const ws = {
+      ContentFields: [
+        { Type: "BaseHeight", Name: "Base", Y: 64 },
+        { Type: "BaseHeight", Name: "Water", Y: 60 },
+      ],
+      Framework: {},
+    };
+    const next = withBaseHeights(ws, { Base: 80 });
+    expect(next.Framework).toEqual([{ Type: "DecimalConstants", Entries: [{ Name: "Base", Value: 80 }] }]);
+    expect(next.ContentFields).toEqual([{ Type: "BaseHeight", Name: "Water", Y: 60 }]);
+    expect(parseContentFieldsFromWorldStructure(next)).toEqual({ Base: 80, Water: 60 });
+  });
+});
+
+describe("migrateContentFieldsToFramework", () => {
+  it("moves legacy heights into Framework even when Framework already has other parts", () => {
+    const ws = {
+      ContentFields: [
+        { Type: "BaseHeight", Name: "Base", Y: 100 },
+        { Type: "BaseHeight", Name: "Water", Y: 90 },
+      ],
+      Framework: [{ Type: "Positions", Entries: [] }],
+    };
+    const next = migrateContentFieldsToFramework(ws);
+    expect(next.ContentFields).toBeUndefined();
+    expect(next.Framework).toEqual([
+      { Type: "Positions", Entries: [] },
+      { Type: "DecimalConstants", Entries: [{ Name: "Base", Value: 100 }, { Name: "Water", Value: 90 }] },
+    ]);
+  });
+
+  it("keeps the Framework value when both layouts name the same height", () => {
+    const ws = {
+      ContentFields: [{ Name: "Base", Y: 7 }],
+      Framework: [{ Type: "DecimalConstants", Entries: [{ Name: "Base", Value: 100 }] }],
+    };
+    expect(parseContentFieldsFromWorldStructure(migrateContentFieldsToFramework(ws))).toEqual({ Base: 100 });
+  });
+
+  it("returns the same object when there is nothing to move", () => {
+    const ws = { Framework: [] };
+    expect(migrateContentFieldsToFramework(ws)).toBe(ws);
+  });
+});
+
+describe("parseContentFieldsFromWorldStructure value handling", () => {
+  it("skips a null under one key and reads the number under the next", () => {
+    expect(parseContentFieldsFromWorldStructure({ ContentFields: [{ Name: "Base", Y: null, Value: 64 }] })).toEqual({
+      Base: 64,
+    });
+  });
+
+  it("does not let a null Framework value overwrite a legacy number", () => {
+    expect(
+      parseContentFieldsFromWorldStructure({
+        ContentFields: [{ Name: "Base", Y: 64 }],
+        Framework: [{ Type: "DecimalConstants", Entries: [{ Name: "Base", Value: null }] }],
+      }),
+    ).toEqual({ Base: 64 });
   });
 });

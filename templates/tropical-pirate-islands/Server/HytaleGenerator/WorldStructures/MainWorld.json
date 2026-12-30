@@ -18,22 +18,23 @@
     "Frequency": 0.001,
     "Gain": 0.5
   },
-  "ContentFields": [
+  "Framework": [
     {
-      "Type": "BaseHeight",
-      "Name": "Base",
-      "Y": 100
-    },
-    {
-      "Type": "BaseHeight",
-      "Name": "Water",
-      "Y": 100
-    },
-    {
-      "Type": "BaseHeight",
-      "Name": "Bedrock",
-      "Y": 0
+      "Type": "DecimalConstants",
+      "Entries": [
+        {
+          "Name": "Base",
+          "Value": 100
+        },
+        {
+          "Name": "Water",
+          "Value": 100
+        },
+        {
+          "Name": "Bedrock",
+          "Value": 0
+        }
+      ]
     }
-  ],
-  "Framework": {}
+  ]
 }

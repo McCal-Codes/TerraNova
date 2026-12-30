@@ -138,6 +138,8 @@ export function evaluatePositions(
     const fields = (data.fields as Record<string, unknown>) ?? {};
     const inputs = inputEdges.get(nodeId) ?? new Map<string, string>();
 
+    if (fields.Skip === true) return []; // as in the game: no positions
+
     let result: EvaluatedPosition[];
 
     switch (type) {
@@ -174,7 +176,7 @@ export function evaluatePositions(
       }
 
       case "Offset": {
-        const offset = (fields.Offset as { x?: number; y?: number; z?: number }) ?? {};
+        const offset = (getInputFields(inputs, "Offset")?.Value ?? fields.Offset ?? {}) as { x?: number; y?: number; z?: number };
         const dx = offset.x ?? 0;
         const dz = offset.z ?? 0;
         const upstream = getFirstUpstream(inputs, ["PositionProvider", "Positions"]);

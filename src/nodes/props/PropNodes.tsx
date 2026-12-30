@@ -1,5 +1,7 @@
 import { memo } from "react";
 import { BaseNode, type TypedNodeProps } from "@/nodes/shared/BaseNode";
+import { OffsetFields } from "@/nodes/shared/OffsetFields";
+import { getHandles } from "@/nodes/handleRegistry";
 import { AssetCategory } from "@/schema/types";
 import { safeDisplay } from "@/nodes/shared/displayUtils";
 import { SchemaFields } from "@/nodes/shared/SchemaFields";
@@ -17,18 +19,6 @@ import { useCompoundHandles } from "@/hooks/useCompoundHandles";
 
 // ── Hoisted handle arrays ───────────────────────────────────────────────
 const PROP_OUTPUT_HANDLES = [propOutput()];
-const DENSITY_PROP_HANDLES = [
-  densityInput("DensityFunction", "Density"),
-  materialInput("Material", "Material"),
-  propOutput(),
-];
-const PREFAB_PROP_HANDLES = [
-  scannerInput("Scanner", "Scanner"),
-  patternInput("Pattern", "Pattern"),
-  blockMaskInput("BlockMask", "Block Mask"),
-  directionalityInput("Directionality", "Directionality"),
-  propOutput(),
-];
 const CONDITIONAL_PROP_HANDLES = [
   densityInput("Condition", "Condition"),
   propInput("TrueInput", "True"),
@@ -49,24 +39,8 @@ const LOCATOR_PROP_HANDLES = [
   propInput("Prop", "Prop"),
   propOutput(),
 ];
-const MASK_PROP_HANDLES = [
-  blockMaskInput("BlockMask", "Block Mask"),
-  propInput("Prop", "Prop"),
-  propOutput(),
-];
 const RANDOM_ROTATOR_PROP_HANDLES = [propInput("Prop", "Prop"), propOutput()];
 const STATIC_ROTATOR_PROP_HANDLES = [propInput("Prop", "Prop"), propOutput()];
-const ORIENTER_PROP_HANDLES = [
-  patternInput("Pattern", "Pattern"),
-  propInput("Prop", "Prop"),
-  propOutput(),
-];
-const DENSITY_SELECTOR_PROP_HANDLES = [
-  densityInput("Density", "Density"),
-  propInput("Props[0]", "Prop 0"),
-  propInput("Props[1]", "Prop 1"),
-  propOutput(),
-];
 const UNIQUE_PREFAB_PROP_HANDLES = [
   scannerInput("Scanner", "Scanner"),
   blockMaskInput("BlockMask", "Block Mask"),
@@ -77,7 +51,7 @@ const UNIQUE_PREFAB_PROP_HANDLES = [
 export const BoxPropNode = memo(function BoxPropNode(props: TypedNodeProps) {
   const data = props.data;
   return (
-    <BaseNode {...props} category={AssetCategory.Prop} handles={PROP_OUTPUT_HANDLES}>
+    <BaseNode {...props} category={AssetCategory.Prop} handles={getHandles("Prop:Box")}>
       <SchemaFields typeKey={data.type} fields={data.fields} />
     </BaseNode>
   );
@@ -86,7 +60,7 @@ export const BoxPropNode = memo(function BoxPropNode(props: TypedNodeProps) {
 export const ColumnPropNode = memo(function ColumnPropNode(props: TypedNodeProps) {
   const data = props.data;
   return (
-    <BaseNode {...props} category={AssetCategory.Prop} handles={PROP_OUTPUT_HANDLES}>
+    <BaseNode {...props} category={AssetCategory.Prop} handles={getHandles("Prop:Column")}>
       <SchemaFields typeKey={data.type} fields={data.fields} />
     </BaseNode>
   );
@@ -110,7 +84,7 @@ export const DensityPropNode = memo(function DensityPropNode(props: TypedNodePro
     <BaseNode
       {...props}
       category={AssetCategory.Prop}
-      handles={DENSITY_PROP_HANDLES}
+      handles={getHandles("Prop:Density")}
     >
       <div className="text-tn-text-muted text-center py-1">Density prop</div>
     </BaseNode>
@@ -128,7 +102,7 @@ export const PrefabPropNode = memo(function PrefabPropNode(props: TypedNodeProps
     <BaseNode
       {...props}
       category={AssetCategory.Prop}
-      handles={PREFAB_PROP_HANDLES}
+      handles={getHandles("Prop:Prefab")}
     >
       <div className="space-y-1">
         {weightedPaths && weightedPaths.length > 0 ? (
@@ -289,7 +263,7 @@ export const LocatorPropNode = memo(function LocatorPropNode(props: TypedNodePro
 
 export const MaskPropNode = memo(function MaskPropNode(props: TypedNodeProps) {
   return (
-    <BaseNode {...props} category={AssetCategory.Prop} handles={MASK_PROP_HANDLES}>
+    <BaseNode {...props} category={AssetCategory.Prop} handles={getHandles("Prop:Mask")}>
       <div className="text-tn-text-muted text-center py-1">Block mask wrapper</div>
     </BaseNode>
   );
@@ -316,15 +290,16 @@ export const StaticRotatorPropNode = memo(function StaticRotatorPropNode(props: 
 export const OrienterPropNode = memo(function OrienterPropNode(props: TypedNodeProps) {
   const data = props.data;
   return (
-    <BaseNode {...props} category={AssetCategory.Prop} handles={ORIENTER_PROP_HANDLES}>
+    <BaseNode {...props} category={AssetCategory.Prop} handles={getHandles("Prop:Orienter")}>
       <SchemaFields typeKey={data.type} fields={data.fields} />
     </BaseNode>
   );
 });
 
 export const DensitySelectorPropNode = memo(function DensitySelectorPropNode(props: TypedNodeProps) {
+  const handles = useCompoundHandles(props.id, "Prop:DensitySelector");
   return (
-    <BaseNode {...props} category={AssetCategory.Prop} handles={DENSITY_SELECTOR_PROP_HANDLES}>
+    <BaseNode {...props} category={AssetCategory.Prop} handles={handles}>
       <div className="text-tn-text-muted text-center py-1">Density-driven prop selection</div>
     </BaseNode>
   );
@@ -391,8 +366,8 @@ export const QueuePropNode = memo(function QueuePropNode(props: TypedNodeProps) 
 
 export const OffsetPropNode = memo(function OffsetPropNode(props: TypedNodeProps) {
   return (
-    <BaseNode {...props} category={AssetCategory.Prop} handles={EXPORTED_PROP_HANDLES}>
-      <div className="text-tn-text-muted text-center py-1">Offset</div>
+    <BaseNode {...props} category={AssetCategory.Prop} handles={getHandles("Prop:Offset")}>
+      <OffsetFields fields={props.data.fields} />
     </BaseNode>
   );
 });

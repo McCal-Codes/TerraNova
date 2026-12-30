@@ -190,7 +190,7 @@ function DocNode({ data }: { data: { label: string; sub?: string; color: string;
         {data.category && (
           <span
             style={{ color: data.color, borderColor: `${data.color}44`, background: `${data.color}14` }}
-            className="text-[9px] font-medium uppercase tracking-wider border rounded px-1 py-px shrink-0 leading-tight"
+            className="text-[10px] font-medium uppercase tracking-wider border rounded px-1 py-px shrink-0 leading-tight"
           >
             {data.category}
           </span>

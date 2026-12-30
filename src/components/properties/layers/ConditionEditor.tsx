@@ -33,6 +33,7 @@ export function ConditionEditor({
       <div className="flex items-center gap-2">
         <label className="text-[10px] text-tn-text-muted shrink-0 w-12">Type</label>
         <select
+          aria-label="Condition type"
           value={conditionType}
           onChange={(e) => onTypeChange(e.target.value as ConditionType)}
           className="flex-1 text-[11px] px-1.5 py-0.5 bg-tn-bg border border-tn-border rounded text-tn-text"
@@ -48,6 +49,7 @@ export function ConditionEditor({
           <div className="flex items-center gap-2">
             <label className="text-[10px] text-tn-text-muted shrink-0 w-12">Check</label>
             <select
+              aria-label="Context to check"
               value={(conditionData?.ContextToCheck as string) ?? "SPACE_ABOVE_FLOOR"}
               onChange={(e) => onFieldChange("ContextToCheck", e.target.value)}
               className="flex-1 text-[11px] px-1.5 py-0.5 bg-tn-bg border border-tn-border rounded text-tn-text"

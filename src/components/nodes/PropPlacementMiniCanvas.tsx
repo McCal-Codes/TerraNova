@@ -84,6 +84,8 @@ export function PropPlacementMiniCanvas({ nodeId }: PropPlacementMiniCanvasProps
 
   return (
     <canvas
+      role="img"
+      aria-label="Prop placement thumbnail"
       ref={canvasRef}
       width={DISPLAY}
       height={DISPLAY}

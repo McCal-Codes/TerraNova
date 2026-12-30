@@ -539,7 +539,7 @@ export function ValidationPanel() {
                   <span className="flex-1 flex flex-col gap-0.5">
                     <span className="text-tn-text-muted leading-tight">{d.message}</span>
                     <span className="flex flex-wrap gap-1 text-[10px] text-tn-text-muted/70 uppercase tracking-wide">
-                      {d.code && <span className="normal-case font-mono text-[9px]">{d.code}</span>}
+                      {d.code && <span className="normal-case font-mono text-[10px]">{d.code}</span>}
                       {d.field && <span>{d.field}</span>}
                       {getDelimiterIndex(d) !== null && <span>{`Delimiter [${getDelimiterIndex(d)}]`}</span>}
                       {d.biomeSection && <span>{`Jump to ${d.biomeSection}`}</span>}
@@ -632,7 +632,7 @@ export function ValidationPanel() {
                             onClick={() => {
                               void navigator.clipboard.writeText(hit.replacement ?? "");
                             }}
-                            className="shrink-0 rounded border border-tn-border bg-white/5 px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-tn-text-muted hover:bg-white/10"
+                            className="shrink-0 rounded border border-tn-border bg-white/5 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-tn-text-muted hover:bg-white/10"
                             title={`Copy replacement type ${hit.replacement}`}
                           >
                             Copy

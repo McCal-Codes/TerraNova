@@ -175,7 +175,7 @@ export function PreviewDebugPanel() {
         </section>
 
         <section className="rounded border border-tn-border/50 bg-tn-bg/40 px-2 py-1.5">
-          <p className="text-[9px] text-tn-text-muted mb-1">Summary</p>
+          <p className="text-[10px] text-tn-text-muted mb-1">Summary</p>
           {snapshotSummary(snap).map((line) => (
             <p key={line} className="text-[10px] font-mono text-tn-text-muted leading-relaxed">{line}</p>
           ))}

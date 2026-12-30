@@ -2,6 +2,16 @@ import type { Edge, Node } from "@xyflow/react";
 
 import { graphToJson, graphToJsonMulti } from "@/utils/graphToJson";
 import { jsonToGraph } from "@/utils/jsonToGraph";
+import type { PropMeta } from "@/stores/slices/types";
+
+/** The settings of one Props[] entry, with the game's defaults for missing ones. */
+export function readPropMeta(prop: Record<string, unknown>): PropMeta {
+  return {
+    Runtime: typeof prop.Runtime === "number" ? prop.Runtime : 0,
+    Skip: prop.Skip === true,
+    ...(typeof prop.ContextPrecision === "string" ? { ContextPrecision: prop.ContextPrecision } : {}),
+  };
+}
 
 /**
  * Canonical Hytale prop entry shapes (reference corpus in templates/hytale-release):
@@ -125,19 +135,18 @@ function subgraphJson(
   const ids = getReachableNodeIds(rootId, sectionNodes, sectionEdges);
   const nodes = sectionNodes.filter((n) => n && ids.has(n.id));
   const edges = sectionEdges.filter((e) => ids.has(e.source) && ids.has(e.target));
-  return graphToJson(nodes, edges);
+  // The output mark is set on a density node for the preview as soon as the tab
+  // is opened. Following it here would save that node in place of the whole entry.
+  return graphToJson(nodes, edges, rootId);
 }
 
 /** Rebuild one Props[] JSON entry from a prop section graph. */
 export function buildPropEntryFromSection(
   sectionNodes: Node[],
   sectionEdges: Edge[],
-  meta: { Runtime: number; Skip: boolean },
+  meta: PropMeta,
 ): Record<string, unknown> {
-  const entry: Record<string, unknown> = {
-    Runtime: meta.Runtime,
-    Skip: meta.Skip,
-  };
+  const entry: Record<string, unknown> = { ...meta };
 
   const distRoot = sectionNodes.find(
     (n) => (n?.data as Record<string, unknown> | undefined)?._biomeField === "PropDistribution",

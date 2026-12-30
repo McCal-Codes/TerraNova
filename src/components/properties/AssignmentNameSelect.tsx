@@ -47,6 +47,7 @@ export function AssignmentNameSelect({
       )}
       <div className="flex items-center gap-1.5">
         <select
+          aria-label="Assignment"
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onBlur={onBlur}
@@ -72,23 +73,23 @@ export function AssignmentNameSelect({
         )}
       </div>
       {loading && (
-        <span className="text-[9px] text-tn-text-muted">Loading assignment catalog…</span>
+        <span className="text-[10px] text-tn-text-muted">Loading assignment catalog…</span>
       )}
       {!loading && catalog.error && (
-        <span className="text-[9px] text-amber-400/90">{catalog.error}</span>
+        <span className="text-[10px] text-amber-400/90">{catalog.error}</span>
       )}
       {!loading && value && catalog.names.length > 0 && !catalog.names.includes(value) && (
-        <span className="text-[9px] text-amber-400/90 leading-snug">
+        <span className="text-[10px] text-amber-400/90 leading-snug">
           Unknown assignment — not found under Server/HytaleGenerator/Assignments.
         </span>
       )}
       {!loading && catalog.names.length === 0 && !value && (
-        <span className="text-[9px] text-tn-text-muted leading-snug">
+        <span className="text-[10px] text-tn-text-muted leading-snug">
           Add Server/HytaleGenerator/Assignments to your pack or sync Hytale assets.
         </span>
       )}
       {hiddenCount > 0 && (
-        <span className="text-[9px] text-tn-text-muted">
+        <span className="text-[10px] text-tn-text-muted">
           {hiddenCount} more — narrow filter
         </span>
       )}

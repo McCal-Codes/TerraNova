@@ -6,9 +6,17 @@ export interface V2Asset {
   [key: string]: unknown;
 }
 
+const rootNodeTypes = new WeakMap<object, string>();
+
 /**
- * Build a V2 JSON asset from a single root node, recursively nesting inputs.
+ * The node type ("Prop:Constant") behind the root of a `graphToJson` result. The
+ * asset itself only says "Constant", a name several kinds share, and nothing
+ * around a root tells them apart. Undefined for any other object.
  */
+export function rootNodeType(asset: object): string | undefined {
+  return rootNodeTypes.get(asset);
+}
+
 /**
  * Build a V2 JSON asset tree from a node, recursively nesting inputs.
  *
@@ -174,8 +182,9 @@ function prepareGraphData(nodes: Node[], edges: Edge[]) {
 /**
  * Convert React Flow graph state into a V2 JSON structure.
  * Returns the first root's asset tree (backwards-compatible convenience wrapper).
+ * With `rootId`, that node is the root whatever is marked as the output.
  */
-export function graphToJson(nodes: Node[], edges: Edge[]): V2Asset | null {
+export function graphToJson(nodes: Node[], edges: Edge[], rootId?: string): V2Asset | null {
   const sanitized = sanitizeGraphNodesAndEdges(nodes, edges);
   nodes = sanitized.nodes;
   edges = sanitized.edges;
@@ -184,8 +193,8 @@ export function graphToJson(nodes: Node[], edges: Edge[]): V2Asset | null {
   const expanded = expandGroups(nodes, edges);
   const { incomingEdges, nodeMap, rootCandidates } = prepareGraphData(expanded.nodes, expanded.edges);
 
-  // Check for user-designated output node first
-  const outputNode = expanded.nodes.find(
+  // A known root first, then a user-designated output node
+  const outputNode = (rootId !== undefined ? nodeMap.get(rootId) : undefined) ?? expanded.nodes.find(
     (n) => n && (n.data as Record<string, unknown> | undefined)?._outputNode === true,
   );
 
@@ -213,6 +222,7 @@ export function graphToJson(nodes: Node[], edges: Edge[]): V2Asset | null {
   // Serialize the primary root tree
   const rootAsset = buildAsset(primaryRoot.id, nodeMap, incomingEdges, ancestors, visited);
   if (!rootAsset) return null;
+  if (primaryRoot.type) rootNodeTypes.set(rootAsset, primaryRoot.type);
 
   // Serialize any disconnected subtrees that weren't visited
   const disconnected: V2Asset[] = [];

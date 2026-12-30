@@ -3,6 +3,7 @@ import { useEditorStore } from "@/stores/editorStore";
 import { SliderField } from "./SliderField";
 import { FieldTooltip } from "./FieldTooltip";
 import { FIELD_DESCRIPTIONS, getShortDescription } from "@/schema/fieldDescriptions";
+import { BUFFER_CAPACITY_FACTOR, CONCURRENCY_OVERRIDE } from "@/schema/constraints";
 
 interface SettingsPanelProps {
   onSettingsConfigChange: (field: string, value: unknown) => void;
@@ -47,20 +48,20 @@ export function SettingsPanel({ onSettingsConfigChange, onBlur }: SettingsPanelP
         </div>
       </div>
 
-      {/* CustomConcurrency */}
+      {/* ConcurrencyOverride */}
       <div>
         <SliderField
-          label="CustomConcurrency"
-          value={settingsConfig.CustomConcurrency}
-          min={-1}
-          max={32}
+          label="ConcurrencyOverride"
+          value={settingsConfig.ConcurrencyOverride}
+          min={CONCURRENCY_OVERRIDE.auto}
+          max={CONCURRENCY_OVERRIDE.max}
           step={1}
-          description={desc("CustomConcurrency")}
-          onChange={(v) => onSettingsConfigChange("CustomConcurrency", v)}
+          description={desc("ConcurrencyOverride")}
+          onChange={(v) => onSettingsConfigChange("ConcurrencyOverride", v)}
           onBlur={onBlur}
         />
-        {settingsConfig.CustomConcurrency === -1 && (
-          <p className="text-[10px] text-sky-400 mt-0.5 ml-0.5">Auto (uses all available cores)</p>
+        {settingsConfig.ConcurrencyOverride === CONCURRENCY_OVERRIDE.auto && (
+          <p className="text-[10px] text-sky-400 mt-0.5 ml-0.5">Auto (the game picks from the available cores)</p>
         )}
       </div>
 
@@ -68,11 +69,11 @@ export function SettingsPanel({ onSettingsConfigChange, onBlur }: SettingsPanelP
       <SliderField
         label="BufferCapacityFactor"
         value={settingsConfig.BufferCapacityFactor}
-        min={0.1}
-        max={2.0}
-        step={0.1}
+        min={BUFFER_CAPACITY_FACTOR.min}
+        max={BUFFER_CAPACITY_FACTOR.max}
+        step={BUFFER_CAPACITY_FACTOR.step}
         description={desc("BufferCapacityFactor")}
-        onChange={(v) => onSettingsConfigChange("BufferCapacityFactor", Math.round(v * 10) / 10)}
+        onChange={(v) => onSettingsConfigChange("BufferCapacityFactor", Math.round(v * 1000) / 1000)}
         onBlur={onBlur}
       />
 

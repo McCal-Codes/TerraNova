@@ -49,7 +49,7 @@ The `{Group}.{Name}` root comes from your project's manifest.
 ### Format notes
 
 - NoiseRange files: `ContentFields` is converted to the `Framework` key Hytale expects.
-- Settings files: exported with `CustomConcurrency`, `BufferCapacityFactor`, `TargetViewDistance`, `TargetPlayerCount`, and `StatsCheckpoints`.
+- Settings files: exported with `ConcurrencyOverride`, `BufferCapacityFactor`, `TargetViewDistance`, `TargetPlayerCount`, and `StatsCheckpoints`.
 
 ---
 

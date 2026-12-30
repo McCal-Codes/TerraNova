@@ -83,8 +83,7 @@ Places a saved structure at the placement point. The structure is loaded from on
     { "Path": "structures/oak_tree_b", "Weight": 2 },
     { "Path": "structures/oak_tree_c", "Weight": 1 }
   ],
-  "Directionality": { "Type": "Random" },
-  "LoadEntities": false
+  "Directionality": { "Type": "Random" }
 }
 ```
 
@@ -96,9 +95,7 @@ Key fields:
 | `Directionality` | How the prefab is oriented (see Directionality below) |
 | `Scanner` | Optional inline scanner override |
 | `BlockMask` | Limits which surface blocks are valid for placement |
-| `MoldingDirection` | Which axis the structure "molds" to terrain curvature |
 | `MoldingPattern` | Controls how molding blends with existing terrain |
-| `LoadEntities` | Whether entity data inside the prefab is spawned |
 
 **Directionality types:**
 

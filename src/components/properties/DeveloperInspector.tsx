@@ -120,7 +120,7 @@ export function DeveloperInspector({ node }: { node: Node }) {
 
           {nodeDiags.length > 0 && (
             <div className="flex flex-col gap-1">
-              <span className="text-[9px] uppercase tracking-wider text-tn-text-muted/70">
+              <span className="text-[10px] uppercase tracking-wider text-tn-text-muted/70">
                 Diagnostics ({nodeDiags.length})
               </span>
               <ul className="text-[10px] text-tn-text-muted flex flex-col gap-0.5 max-h-24 overflow-y-auto">

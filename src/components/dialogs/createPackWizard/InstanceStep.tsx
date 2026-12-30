@@ -29,6 +29,7 @@ export function InstanceStep({ state, onChange }: InstanceStepProps) {
 
       <WizardField label="Game Mode">
         <select
+          aria-label="Game mode"
           value={state.gameMode}
           onChange={(e) => onChange({ gameMode: e.target.value })}
           className={wizardSelectClass}

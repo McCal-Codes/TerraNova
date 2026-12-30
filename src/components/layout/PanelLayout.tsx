@@ -28,8 +28,15 @@ import { useSettingsStore } from "@/stores/settingsStore";
 import { DevToolsPanel } from "@/components/dev/DevToolsPanel";
 import { ChromeIconButton, SegmentTabBar } from "@/components/ui/editorChrome";
 import { safeStoredJson } from "@/utils/safeLocalStorage";
+import { useElementWidth } from "@/hooks/useElementWidth";
+import {
+  fitPanelWidths,
+  maxPanelWidth,
+  MIN_PANEL_WIDTH,
+  PANEL_HANDLE_WIDTH,
+  PANEL_RAIL_WIDTH,
+} from "@/utils/panelFit";
 
-const MIN_PANEL_WIDTH = 180;
 const DEFAULT_LEFT = 240;
 const DEFAULT_RIGHT = 320;
 const COMPACT_RIGHT = 272;
@@ -102,10 +109,10 @@ function BookmarkSection() {
         aria-controls="bookmark-panel-content"
         className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] font-medium text-tn-text-muted hover:text-tn-text"
       >
-        <span className="text-[9px]" aria-hidden="true">{collapsed ? "\u25B6" : "\u25BC"}</span>
+        <span className="text-[10px]" aria-hidden="true">{collapsed ? "\u25B6" : "\u25BC"}</span>
         <span>Bookmarks</span>
         {bookmarkCount > 0 && (
-          <span className="ml-auto text-[9px] text-tn-accent" aria-label={`${bookmarkCount} bookmarks`}>{bookmarkCount}</span>
+          <span className="ml-auto text-[10px] text-tn-accent" aria-label={`${bookmarkCount} bookmarks`}>{bookmarkCount}</span>
         )}
       </button>
       {!collapsed && (
@@ -132,7 +139,7 @@ function TabSidebar() {
       id: "validation" as const,
       label: "Issues",
       badge: issueCount > 0 ? (
-        <span className="rounded-full bg-amber-500/20 px-1.5 text-[9px] font-medium text-amber-400">
+        <span className="rounded-full bg-amber-500/20 px-1.5 text-[10px] font-medium text-amber-400">
           {issueCount}
         </span>
       ) : undefined,
@@ -191,10 +198,10 @@ function AccordionSidebar() {
 
   function getBadge(id: SidebarSectionId): React.ReactNode {
     if (id === "bookmarks" && bookmarkCount > 0) {
-      return <span className="text-[9px] text-tn-accent">{bookmarkCount}</span>;
+      return <span className="text-[10px] text-tn-accent">{bookmarkCount}</span>;
     }
     if (id === "validation" && issueCount > 0) {
-      return <span className="text-[9px] text-amber-400">{issueCount}</span>;
+      return <span className="text-[10px] text-amber-400">{issueCount}</span>;
     }
     return null;
   }
@@ -241,11 +248,11 @@ function AccordionSidebar() {
                 setDragOverIndex(null);
               }}
             >
-              <span className="text-[9px] w-3 text-center cursor-grab active:cursor-grabbing opacity-40">{"\u2261"}</span>
+              <span className="text-[10px] w-3 text-center cursor-grab active:cursor-grabbing opacity-40">{"\u2261"}</span>
               <span className="text-[10px] w-4 text-center">{config.icon}</span>
               <span>{config.title}</span>
               {getBadge(id)}
-              <span className="ml-auto text-[9px] opacity-60">{isExpanded ? "\u25BC" : "\u25B6"}</span>
+              <span className="ml-auto text-[10px] opacity-60">{isExpanded ? "\u25BC" : "\u25B6"}</span>
             </button>
 
             {/* Section content */}
@@ -289,9 +296,24 @@ export function PanelLayout() {
   const assetInspectorActive = !selectedNodeId && Boolean(rawJsonContent) && isAssetInspectorFile(currentFile);
   const devActive = useDeveloperMode();
   const showDevToolsDock = useSettingsStore((s) => s.showDevToolsDock);
-  const displayRightWidth = compactAssetInspector && assetInspectorActive
+  const wantedRightWidth = compactAssetInspector && assetInspectorActive
     ? Math.min(rightWidth, COMPACT_RIGHT)
     : rightWidth;
+
+  // Measure the row so the side panels can give way before the editor is crushed.
+  const containerWidth = useElementWidth(containerRef);
+
+  const fit = fitPanelWidths({
+    containerWidth,
+    leftWidth,
+    rightWidth: wantedRightWidth,
+    leftVisible: leftPanelVisible,
+    rightVisible: rightPanelVisible,
+  });
+  const showLeft = fit.left > 0;
+  const showRight = fit.right > 0;
+  const displayRightWidth = fit.right;
+  const setLeftPanelVisible = useUIStore((s) => s.setLeftPanelVisible);
 
   // Drive diagnostics computation (debounced, pushes to diagnosticsStore)
   useGraphDiagnostics();
@@ -326,12 +348,15 @@ export function PanelLayout() {
     (side: "left" | "right") => (e: React.MouseEvent) => {
       e.preventDefault();
       const startX = e.clientX;
-      const startWidth = side === "left" ? leftWidth : displayRightWidth;
+      const startWidth = side === "left" ? fit.left : fit.right;
+      const limit = side === "left"
+        ? maxPanelWidth(containerWidth, fit.right, showRight)
+        : maxPanelWidth(containerWidth, fit.left, showLeft);
 
       function onMouseMove(ev: MouseEvent) {
         const delta = ev.clientX - startX;
         const newWidth = side === "left" ? startWidth + delta : startWidth - delta;
-        const clamped = Math.max(MIN_PANEL_WIDTH, newWidth);
+        const clamped = Math.min(limit, Math.max(MIN_PANEL_WIDTH, newWidth));
         if (side === "left") setLeftWidth(clamped);
         else setRightWidth(clamped);
       }
@@ -344,7 +369,7 @@ export function PanelLayout() {
       document.addEventListener("mousemove", onMouseMove);
       document.addEventListener("mouseup", onMouseUp);
     },
-    [displayRightWidth, leftWidth],
+    [containerWidth, fit.left, fit.right, showLeft, showRight],
   );
 
   return (
@@ -352,18 +377,19 @@ export function PanelLayout() {
       <PreviewEvaluationHost />
       <div ref={containerRef} className="flex flex-1 overflow-hidden">
       {/* Left sidebar */}
-      {leftPanelVisible && (
+      {showLeft && (
         <>
           <div
-            className="flex flex-col bg-tn-surface border-r border-tn-border shrink-0 transition-all duration-150"
-            style={{ width: leftWidth }}
+            className="flex min-w-0 flex-col overflow-hidden bg-tn-surface border-r border-tn-border shrink-0"
+            style={{ width: fit.left }}
           >
             {useAccordion ? <AccordionSidebar /> : <TabSidebar />}
           </div>
 
           {/* Left drag handle — 5px hit area, 1px visual indicator */}
           <div
-            className="relative w-[5px] shrink-0 cursor-col-resize group"
+            className="relative shrink-0 cursor-col-resize group"
+            style={{ width: PANEL_HANDLE_WIDTH }}
             aria-hidden="true"
             onMouseDown={handleDrag("left")}
           >
@@ -381,30 +407,41 @@ export function PanelLayout() {
         </div>
       </div>
 
-      {!rightPanelVisible && (
-        <div className="flex w-8 shrink-0 items-center justify-center border-l border-tn-border bg-tn-surface">
+      {!showRight && (
+        <div
+          className="flex shrink-0 items-center justify-center border-l border-tn-border bg-tn-surface"
+          style={{ width: PANEL_RAIL_WIDTH }}
+        >
           <ChromeIconButton
             size="sm"
-            label="Show right panel"
-            onClick={() => setRightPanelVisible(true)}
+            label={fit.rightAutoHidden ? "Show right panel (hides the left panel to make room)" : "Show right panel"}
+            onClick={() => {
+              // On with no room: the person asked for it, so the left panel makes way.
+              if (fit.rightAutoHidden) setLeftPanelVisible(false);
+              else setRightPanelVisible(true);
+            }}
             icon={<ChevronLeft className="h-4 w-4" strokeWidth={2} />}
           />
         </div>
       )}
 
       {/* Right panel */}
-      {rightPanelVisible && (
+      {showRight && (
         <>
           {/* Right drag handle — 5px hit area, 1px visual indicator */}
           <div
-            className="relative w-[5px] shrink-0 cursor-col-resize group"
+            className="relative shrink-0 cursor-col-resize group"
+            style={{ width: PANEL_HANDLE_WIDTH }}
             aria-hidden="true"
             onMouseDown={handleDrag("right")}
           >
             <div className="absolute inset-y-0 left-[2px] w-px bg-tn-border/40 group-hover:bg-tn-accent/60 group-active:bg-tn-accent transition-colors" />
           </div>
 
-          <div className="flex w-8 shrink-0 items-center justify-center border-l border-tn-border bg-tn-surface">
+          <div
+            className="flex shrink-0 items-center justify-center border-l border-tn-border bg-tn-surface"
+            style={{ width: PANEL_RAIL_WIDTH }}
+          >
             <ChromeIconButton
               size="sm"
               label="Hide right panel"
@@ -415,7 +452,7 @@ export function PanelLayout() {
 
           {/* Right panel: properties / docs — both stay mounted so scroll+state is preserved */}
           <div
-            className="flex flex-col bg-tn-surface border-l border-tn-border overflow-hidden shrink-0 transition-all duration-150 min-h-0"
+            className="flex flex-col bg-tn-surface border-l border-tn-border overflow-hidden shrink-0 min-h-0"
             style={{ width: displayRightWidth }}
           >
             <SegmentTabBar

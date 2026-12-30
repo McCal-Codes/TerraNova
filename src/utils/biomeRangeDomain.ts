@@ -38,9 +38,9 @@ export function biomeColor(name: string): string {
   return `hsl(${h}, 58%, 58%)`;
 }
 
-/** Map a noise value [-1,1] to a percentage for UI layout */
+/** Map a noise value to a percentage for UI layout; values past the drawn axis sit at its ends. */
 export function biomeRangePct(v: number): number {
-  return ((v + 1) / 2) * 100;
+  return ((clampAxis(v) + 1) / 2) * 100;
 }
 
 export function clampAxis(v: number): number {
@@ -48,10 +48,15 @@ export function clampAxis(v: number): number {
 }
 
 export function estimateCoveragePercent(range: Pick<BiomeRangeEntry, "Min" | "Max">): number {
-  const width = Math.max(0, range.Max - range.Min);
+  const width = Math.max(0, clampAxis(range.Max) - clampAxis(range.Min));
   return (width / (BIOME_RANGE_AXIS_MAX - BIOME_RANGE_AXIS_MIN)) * 100;
 }
 
+/**
+ * Ranges as drawn on the axis: clamped to it and sorted. A view for layout and
+ * validation only. Shipped world structures use limits such as -2 and 2, so
+ * never store or save the result in place of the real ranges.
+ */
 export function normalizeRanges(
   ranges: BiomeRangeEntry[],
   minGap = DEFAULT_MIN_GAP,
@@ -224,6 +229,11 @@ export function splitWeighted(
   });
 }
 
+/**
+ * Moves a range by a drag. A limit that lies past the drawn axis shows at the
+ * axis end, so dragging it inward starts there, and it keeps its real value
+ * while it stays at the end.
+ */
 export function applyDragDelta(
   orig: Pick<BiomeRangeEntry, "Min" | "Max">,
   mode: BiomeDragMode,
@@ -232,15 +242,21 @@ export function applyDragDelta(
 ): Pick<BiomeRangeEntry, "Min" | "Max"> {
   let newMin = orig.Min;
   let newMax = orig.Max;
+  if (delta === 0) return { Min: newMin, Max: newMax };
+
+  const lowest = Math.min(BIOME_RANGE_AXIS_MIN, orig.Min);
+  const highest = Math.max(BIOME_RANGE_AXIS_MAX, orig.Max);
 
   if (mode === "move") {
     const w = orig.Max - orig.Min;
-    newMin = Math.max(BIOME_RANGE_AXIS_MIN, Math.min(BIOME_RANGE_AXIS_MAX - w, orig.Min + delta));
+    newMin = Math.max(lowest, Math.min(highest - w, orig.Min + delta));
     newMax = newMin + w;
   } else if (mode === "min") {
-    newMin = Math.max(BIOME_RANGE_AXIS_MIN, Math.min(orig.Max - minGap, orig.Min + delta));
+    const dragged = clampAxis(orig.Min) + delta;
+    newMin = dragged <= BIOME_RANGE_AXIS_MIN ? lowest : Math.min(orig.Max - minGap, dragged);
   } else {
-    newMax = Math.min(BIOME_RANGE_AXIS_MAX, Math.max(orig.Min + minGap, orig.Max + delta));
+    const dragged = clampAxis(orig.Max) + delta;
+    newMax = dragged >= BIOME_RANGE_AXIS_MAX ? highest : Math.max(orig.Min + minGap, dragged);
   }
 
   return { Min: newMin, Max: newMax };
@@ -264,8 +280,8 @@ export function clampMaxInput(
 
 /** Close the largest gap by extending adjacent ranges to meet at the midpoint. */
 export function closeLargestGap(ranges: BiomeRangeEntry[]): BiomeRangeEntry[] {
-  const sorted = normalizeRanges(ranges);
-  const gaps = findGaps(sorted);
+  const sorted = [...ranges].sort((a, b) => a.Min - b.Min || a.Max - b.Max);
+  const gaps = findGaps(normalizeRanges(ranges));
   if (gaps.length === 0) return sorted;
 
   const gap = gaps.reduce((largest, g) =>
@@ -274,8 +290,8 @@ export function closeLargestGap(ranges: BiomeRangeEntry[]): BiomeRangeEntry[] {
 
   const midpoint = (gap.start + gap.end) / 2;
   return sorted.map((r) => {
-    if (Math.abs(r.Max - gap.start) < 1e-9) return { ...r, Max: midpoint };
-    if (Math.abs(r.Min - gap.end) < 1e-9) return { ...r, Min: midpoint };
+    if (Math.abs(clampAxis(r.Max) - gap.start) < 1e-9) return { ...r, Max: midpoint };
+    if (Math.abs(clampAxis(r.Min) - gap.end) < 1e-9) return { ...r, Min: midpoint };
     return r;
   });
 }

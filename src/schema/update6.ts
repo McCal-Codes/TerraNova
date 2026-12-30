@@ -84,10 +84,13 @@ export function allUpdate6Keys(): string[] {
  * - `editor-only` — a TerraNova construct that is never serialised as a node
  *                   (file-level wrappers, and the enum entries the palette
  *                   shows as pickable sub-types).
+ * - `upcoming`    — registered by a pre-release server only. Offered so files
+ *                   for that version can be built; the current release
+ *                   rejects it, and its node tip says which version it needs.
  * - `legacy`      — was a real type once, but Update 6 will reject it. Kept so
  *                   old graphs still open; hidden from the palette.
  */
-export type NodeAvailability = "registered" | "editor-only" | "legacy";
+export type NodeAvailability = "registered" | "editor-only" | "upcoming" | "legacy";
 
 /**
  * Editor-side constructs, listed rather than pattern-matched so that adding one
@@ -115,6 +118,13 @@ const EDITOR_ONLY = new Set([
 ]);
 
 /**
+ * Types read from a pre-release server jar (0.9.0-pre.2) that the Update 6
+ * registry does not have yet. Move one out of here when the registry is
+ * regenerated from a release that includes it.
+ */
+const UPCOMING = new Set(["Density:SelfMix"]);
+
+/**
  * Everything else unregistered is legacy, and the palette gate in
  * `nodes/shared/legacyTypes.ts` is what hides it — that list already drives the
  * LEGACY badge, the validation warning and the replacement suggestion, so
@@ -136,6 +146,7 @@ export function nodeAvailability(
 ): NodeAvailability {
   if (isRegisteredType(category, type)) return "registered";
   if (options.isSubType || EDITOR_ONLY.has(update6Key(category, type))) return "editor-only";
+  if (UPCOMING.has(update6Key(category, type))) return "upcoming";
   return "legacy";
 }
 

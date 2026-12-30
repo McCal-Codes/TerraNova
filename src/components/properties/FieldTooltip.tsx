@@ -26,7 +26,7 @@ export function FieldTooltip({ description }: FieldTooltipProps) {
       onMouseEnter={showTooltip}
       onMouseLeave={hideTooltip}
     >
-      <span className="w-3.5 h-3.5 inline-flex items-center justify-center rounded-full border border-tn-border text-[9px] text-tn-text-muted cursor-help select-none leading-none">
+      <span className="w-3.5 h-3.5 inline-flex items-center justify-center rounded-full border border-tn-border text-[10px] text-tn-text-muted cursor-help select-none leading-none">
         ?
       </span>
       {visible && (

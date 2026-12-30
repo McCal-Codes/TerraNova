@@ -54,11 +54,12 @@ export const MultiplierNode = memo(function MultiplierNode(props: TypedNodeProps
 });
 
 export const InverterNode = memo(function InverterNode(props: TypedNodeProps) {
+  const handles = useCompoundHandles(props.id, "Inverter");
   return (
     <BaseNode
       {...props}
       category={AssetCategory.Density}
-      handles={INPUT_OUTPUT_HANDLES}
+      handles={handles}
     >
       <div className="text-tn-text-muted text-center py-1">−x</div>
     </BaseNode>

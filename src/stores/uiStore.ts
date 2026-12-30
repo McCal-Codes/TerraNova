@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { on } from "./storeEvents";
 import { safeStoredJson } from "@/utils/safeLocalStorage";
 import type { CategoryId } from "@/settings/types";
+import { BIOME_MAP_LABEL_MODES, type BiomeMapLabelMode } from "@/utils/biomeMapLabels";
 
 function getStoredBool(key: string, fallback: boolean): boolean {
   try {
@@ -124,6 +125,14 @@ export interface UIState {
   syncAtmospherePreview: boolean;
   atmosphereEditorUIMode: AtmosphereEditorUIMode;
   biomeMapperUIMode: BiomeMapperUIMode;
+  /** What the selector map writes on its biomes. */
+  biomeMapLabels: BiomeMapLabelMode;
+  showBiomeMapKey: boolean;
+  /** Biome being pointed at in the range list or the key: a range index, -1 for the fallback. Not saved. */
+  highlightedBiome: number | null;
+  setHighlightedBiome: (index: number | null) => void;
+  setBiomeMapLabels: (mode: BiomeMapLabelMode) => void;
+  setShowBiomeMapKey: (show: boolean) => void;
   noiseRangeSurface: NoiseRangeSurface;
   atmospherePreviewHour: number;
   requestedDocSlug: string | null;
@@ -186,6 +195,18 @@ export const useUIStore = create<UIState>((set, get) => ({
   syncAtmospherePreview: getStoredBool("tn-syncAtmospherePreview", false),
   atmosphereEditorUIMode: getStoredString("tn-atmosphereEditorUIMode", "simple", ["simple", "advanced"]),
   biomeMapperUIMode: getStoredString("tn-biomeMapperUIMode", "simple", ["simple", "advanced"]),
+  biomeMapLabels: getStoredString("tn-biomeMapLabels", "numbers", BIOME_MAP_LABEL_MODES),
+  showBiomeMapKey: getStoredBool("tn-showBiomeMapKey", true),
+  highlightedBiome: null,
+  setHighlightedBiome: (index) => set({ highlightedBiome: index }),
+  setBiomeMapLabels: (mode) => {
+    persist("tn-biomeMapLabels", mode);
+    set({ biomeMapLabels: mode });
+  },
+  setShowBiomeMapKey: (show) => {
+    persist("tn-showBiomeMapKey", show);
+    set({ showBiomeMapKey: show });
+  },
   noiseRangeSurface: getStoredString("tn-noiseRangeSurface", "placement", ["placement", "selector", "split"]),
   atmospherePreviewHour: getStoredPreviewHour(),
   requestedDocSlug: null,

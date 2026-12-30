@@ -161,6 +161,8 @@ function HistogramChart({ histogram, logScale }: { histogram: Histogram; logScal
   return (
     <div className="relative">
       <canvas
+        role="img"
+        aria-label="Value histogram"
         ref={canvasRef}
         width={200}
         height={80}
@@ -171,7 +173,7 @@ function HistogramChart({ histogram, logScale }: { histogram: Histogram; logScal
       />
       {hoverBin && (
         <div
-          className="absolute pointer-events-none px-1.5 py-0.5 bg-tn-panel/95 border border-tn-border rounded text-[9px] text-tn-text font-mono z-10"
+          className="absolute pointer-events-none px-1.5 py-0.5 bg-tn-panel/95 border border-tn-border rounded text-[10px] text-tn-text font-mono z-10"
           style={{ left: Math.min(hoverBin.x, 140), top: Math.max(0, hoverBin.y - 24) }}
         >
           [{(histogram.binEdges[hoverBin.idx] ?? 0).toFixed(3)}, {(histogram.binEdges[hoverBin.idx + 1] ?? 0).toFixed(3)})

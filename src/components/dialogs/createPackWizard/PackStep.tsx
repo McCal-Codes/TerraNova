@@ -61,6 +61,7 @@ export function PackStep({ state, onChange, onBrowse }: PackStepProps) {
 
       <WizardField label="World Structure Template">
         <select
+          aria-label="World structure template"
           value={state.worldStructureTemplate}
           onChange={(e) => onChange({ worldStructureTemplate: e.target.value })}
           className={wizardSelectClass}

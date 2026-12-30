@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { Node, Edge } from "@xyflow/react";
-import { analyzeGraphDefaults, graphHasCaveCarving } from "@/utils/previewAutoFit";
+import { analyzeGraphDefaults, graphHasUndergroundCarving } from "@/utils/previewAutoFit";
 
 function makeNode(id: string, type: string, fields: Record<string, unknown> = {}): Node {
   return {
@@ -22,7 +22,7 @@ describe("previewAutoFit cave carving", () => {
       { id: "e1", source: "terr", target: "min" },
       { id: "e2", source: "noise", target: "min" },
     ];
-    expect(graphHasCaveCarving(nodes, edges)).toBe(true);
+    expect(graphHasUndergroundCarving(nodes, edges)).toBe(true);
   });
 
   it("widens suggested Y min when cave carving is present", () => {

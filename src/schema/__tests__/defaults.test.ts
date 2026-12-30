@@ -157,4 +157,10 @@ describe("getLegacyDefaultsForType", () => {
   it("getDefaults uses the same legacy map for Material:Constant", () => {
     expect(getDefaults("Material:Constant").Material).toBe("Rock_Lime_Cobble");
   });
+
+  it("a new Prefab has no settings the game does not read", () => {
+    expect(Object.keys(getDefaults("Prop:Prefab"))).toEqual(["WeightedPrefabPaths"]);
+    const inPalette = ALL_DEFAULTS.filter((entry) => entry.category === AssetCategory.Prop && entry.type === "Prefab");
+    expect(inPalette.map((entry) => Object.keys(entry.defaults))).toEqual([["WeightedPrefabPaths"]]);
+  });
 });

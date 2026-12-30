@@ -2,7 +2,7 @@ import { usePreviewStore } from "@/stores/previewStore";
 import { COLORMAPS } from "@/utils/colormaps";
 import { PreviewCheckbox, PreviewField, previewSelectClass } from "./PreviewControlPrimitives";
 
-/** Shared compare settings — colormap, resolution, linked 3D cameras. */
+/** Shared compare settings: colormap, resolution, color scale, linked 3D cameras. */
 export function ComparisonControls() {
   const colormap = usePreviewStore((s) => s.colormap);
   const setColormap = usePreviewStore((s) => s.setColormap);
@@ -10,6 +10,8 @@ export function ComparisonControls() {
   const setResolution = usePreviewStore((s) => s.setResolution);
   const linkCameras3D = usePreviewStore((s) => s.linkCameras3D);
   const setLinkCameras3D = usePreviewStore((s) => s.setLinkCameras3D);
+  const compareSharedScale = usePreviewStore((s) => s.compareSharedScale);
+  const setCompareSharedScale = usePreviewStore((s) => s.setCompareSharedScale);
 
   return (
     <div className="flex flex-col gap-2.5 p-3" role="region" aria-label="Compare settings">
@@ -40,6 +42,13 @@ export function ComparisonControls() {
           className={previewSelectClass}
         />
       </PreviewField>
+
+      <PreviewCheckbox
+        checked={compareSharedScale}
+        onChange={setCompareSharedScale}
+        label="Shared color scale"
+        description="Equal values get the same color in both panes. Turn off to stretch each pane over its own range."
+      />
 
       <PreviewCheckbox
         checked={linkCameras3D}

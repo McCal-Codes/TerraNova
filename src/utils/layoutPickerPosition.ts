@@ -12,6 +12,37 @@ export interface StoredLayoutPickerPosition extends LayoutPickerPosition {
 
 const MARGIN = 12;
 
+/** CSS variables the workspace publishes so views can keep clear of the picker. */
+export const LAYOUT_PICKER_CLEAR_TOP_VAR = "--tn-layout-picker-clear-top";
+export const LAYOUT_PICKER_CLEAR_BOTTOM_VAR = "--tn-layout-picker-clear-bottom";
+
+export interface LayoutPickerClearance {
+  top: number;
+  bottom: number;
+}
+
+/**
+ * Room a view should leave free so the picker never covers its content.
+ *
+ * The picker reserves a band only while it rests against the top or bottom
+ * edge (its default, and where a drag is clamped to). Floated anywhere else it
+ * is the user's choice to cover that spot, and reserving a band there would
+ * only waste space. Derived from the measured picker, never a fixed height.
+ */
+export function layoutPickerClearance(
+  position: LayoutPickerPosition | null,
+  containerHeight: number,
+  pickerHeight: number,
+): LayoutPickerClearance {
+  if (!position || pickerHeight <= 0 || containerHeight <= 0) return { top: 0, bottom: 0 };
+  const band = pickerHeight + MARGIN * 2;
+  // Too short to give up a band: let the picker float over the content.
+  if (band * 2 > containerHeight) return { top: 0, bottom: 0 };
+  const atBottom = position.y + pickerHeight + MARGIN >= containerHeight - 1;
+  const atTop = position.y <= MARGIN + 1;
+  return { top: !atBottom && atTop ? band : 0, bottom: atBottom ? band : 0 };
+}
+
 /** Default: bottom-center — clears status HUD (top-left), preview chrome (top), minimap (bottom-left), RF controls (bottom-right). */
 export function defaultLayoutPickerPosition(
   containerWidth: number,

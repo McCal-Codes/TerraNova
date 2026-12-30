@@ -87,7 +87,7 @@ describe("QuickAddDialog helpers", () => {
   it("resolves dynamic array handles while filtering wire-drop Quick Add", () => {
     const dynamicCurveTarget: PendingConnection = {
       nodeId: "curve-sum",
-      handleId: "Inputs[2]",
+      handleId: "Curves[2]",
       handleType: "target",
       nodeType: "Curve:Sum",
     };

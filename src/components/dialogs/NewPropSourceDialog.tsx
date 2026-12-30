@@ -29,12 +29,15 @@ import {
   resolveBridgeWorldStructureName,
 } from "@/utils/propSources/resolveBridgeWorldBiome";
 
+import { readPropMeta } from "@/utils/propSectionAssets";
+import type { PropMeta } from "@/stores/slices/types";
+
 export type PropSourceMode = "prefab" | "import" | "bridge" | "custom" | "blank";
 
 export interface PropSourceConfirmPayload {
   nodes: Node[];
   edges: Edge[];
-  meta: { Runtime: number; Skip: boolean };
+  meta: PropMeta;
 }
 
 interface NewPropSourceDialogProps {
@@ -298,7 +301,7 @@ export function NewPropSourceDialog({
       return {
         nodes: graph.nodes,
         edges: graph.edges,
-        meta: { Runtime: previewLayer.runtime, Skip: previewLayer.skip },
+        meta: readPropMeta(previewLayer.rawPropEntry),
       };
     }
     if (mode === "bridge" && previewLayer) {
@@ -306,7 +309,7 @@ export function NewPropSourceDialog({
       return {
         nodes: graph.nodes,
         edges: graph.edges,
-        meta: { Runtime: previewLayer.runtime, Skip: previewLayer.skip },
+        meta: readPropMeta(previewLayer.rawPropEntry),
       };
     }
     return null;

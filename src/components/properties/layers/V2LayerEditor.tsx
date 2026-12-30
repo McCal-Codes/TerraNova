@@ -104,6 +104,7 @@ export function V2LayerEditor(props: { sadNodeId: string; layers: MaterialLayer[
           <div className="flex items-center gap-2">
             <label className="text-[10px] text-tn-text-muted shrink-0 w-16">Context</label>
             <select
+              aria-label="Layer context"
               value={layerContext}
               onChange={(event) => updateNodeField(sadNodeId, "LayerContext", event.target.value)}
               className="flex-1 text-[11px] px-1.5 py-0.5 bg-tn-bg border border-tn-border rounded text-tn-text"
@@ -178,6 +179,7 @@ export function V2LayerEditor(props: { sadNodeId: string; layers: MaterialLayer[
                 <div className="flex items-center gap-2">
                   <label className="text-[10px] text-tn-text-muted w-16">Type</label>
                   <select
+                    aria-label="Layer type"
                     value={layer.layerType ?? "ConstantThickness"}
                     onChange={e => handleChangeType(layer.layerIndex ?? idx, e.target.value)}
                     className="flex-1 text-[11px] px-1.5 py-0.5 bg-tn-bg border border-tn-border rounded text-tn-text"

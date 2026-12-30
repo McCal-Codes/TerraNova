@@ -15,6 +15,7 @@ export function biomeGraphFromBiome(biome: Record<string, unknown>) {
     0,
     0,
     "terrain",
+    "Density",
   );
   const outputNodeId = nodes.length > 0 ? nodes[nodes.length - 1]!.id : null;
 

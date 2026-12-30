@@ -234,7 +234,7 @@ function expandSuggestedVoxelYBounds(
   const terrainRef = resolveTerrainReferenceLevels(nodes, edges, contentFields, {
     useBaseY: options.useBaseY,
     belowPad: options.belowPad ?? features.belowPad,
-    caveCarving: options.undergroundCarving ?? features.undergroundCarving,
+    undergroundCarving: options.undergroundCarving ?? features.undergroundCarving,
   });
   if (!terrainRef) return { worldYMin: yMin, worldYMax: yMax };
 
@@ -245,7 +245,7 @@ function expandSuggestedVoxelYBounds(
     ? resolveTerrainReferenceLevels(nodes, edges, contentFields, {
       useBaseY: false,
       belowPad: options.belowPad ?? features.belowPad,
-      caveCarving: options.undergroundCarving ?? features.undergroundCarving,
+      undergroundCarving: options.undergroundCarving ?? features.undergroundCarving,
     })
     : null;
 

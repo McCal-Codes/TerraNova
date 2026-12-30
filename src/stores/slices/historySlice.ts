@@ -16,6 +16,12 @@ import { safeStoredJson, safeLocalStorageSetItem } from "@/utils/safeLocalStorag
 // History persistence helpers (localStorage)
 // ---------------------------------------------------------------------------
 
+/**
+ * Raised when stored graphs can no longer be used: undoing into one would bring back
+ * ports and node kinds that are gone. Version 2 is the first with the game's port names.
+ */
+const HISTORY_VERSION = 2;
+
 function getMaxPersistedHistory(): number {
   return useConfigStore.getState().maxPersistedHistory;
 }
@@ -66,12 +72,12 @@ function persistHistory() {
         const offset = sec.history.length - trimmed.length;
         s[k] = { h: trimmed, i: sec.historyIndex - offset };
       }
-      safeLocalStorageSetItem(key, JSON.stringify({ v: 1, t: Date.now(), s }));
+      safeLocalStorageSetItem(key, JSON.stringify({ v: HISTORY_VERSION, t: Date.now(), s }));
     } else {
       const trimmed = state.history.slice(-getMaxPersistedHistory());
       const offset = state.history.length - trimmed.length;
       safeLocalStorageSetItem(key, JSON.stringify({
-        v: 1, t: Date.now(),
+        v: HISTORY_VERSION, t: Date.now(),
         g: { h: trimmed, i: state.historyIndex - offset },
       }));
     }
@@ -96,9 +102,9 @@ export function loadPersistedHistory(projectPath: string, filePath: string) {
       g?: { h: HistoryEntry[]; i: number };
       s?: Record<string, { h: SectionHistoryEntry[]; i: number }>;
     }>(key, null);
-    if (data?.v !== 1) return null;
+    if (data?.v !== HISTORY_VERSION) return null;
     return data as {
-      v: 1; t: number;
+      v: typeof HISTORY_VERSION; t: number;
       g?: { h: HistoryEntry[]; i: number };
       s?: Record<string, { h: SectionHistoryEntry[]; i: number }>;
     };

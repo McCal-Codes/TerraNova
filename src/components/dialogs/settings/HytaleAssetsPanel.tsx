@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { focusRing } from "@/components/ui/settingsPrimitives";
 import { clearAvailableHytaleAssetFoldersCache } from "@/utils/hytaleAssetFolders";
@@ -41,6 +41,11 @@ function formatSyncedAt(syncedAt: string): string {
 const actionButton = (extra = "") =>
   `min-h-8 whitespace-nowrap rounded border px-3 text-sm disabled:cursor-not-allowed disabled:opacity-50 ${focusRing} ${extra}`;
 
+interface CheckedAssetSource {
+  key: string;
+  staleness: AssetStalenessInfo | null;
+}
+
 export function HytaleAssetsPanel() {
   const channel = useSettingsStore((s) => s.hytaleAssetSourceChannel);
   const releasePath = useSettingsStore((s) => s.hytaleReleaseAssetsPath);
@@ -51,45 +56,52 @@ export function HytaleAssetsPanel() {
   const addToast = useToastStore((s) => s.addToast);
 
   const sourcePath = channel === "pre-release" ? preReleasePath : releasePath;
+  const hasSource = sourcePath.trim().length > 0;
+  const sourceKey = `${channel}:${sourcePath}`;
+  const isDesktop = isTauriRuntime();
 
   const [cacheRoot, setCacheRoot] = useState("");
   const [syncing, setSyncing] = useState(false);
-  const [staleness, setStaleness] = useState<AssetStalenessInfo | null>(null);
-  const [checking, setChecking] = useState(false);
+  const [checkedSource, setCheckedSource] = useState<CheckedAssetSource | null>(null);
+  const completedSync = useRef<CheckedAssetSource | null>(null);
   const [examplePreRelease, setExamplePreRelease] = useState("");
   const [exampleRelease, setExampleRelease] = useState("");
 
   useEffect(() => {
+    if (!isDesktop) return;
     void getHytaleAssetCacheRoot().then(setCacheRoot).catch(() => setCacheRoot(""));
-    if (!isTauriRuntime()) return;
     void resolveDefaultPreReleaseAssetsPath().then(setExamplePreRelease).catch(() => {});
     void resolveDefaultReleaseAssetsPath().then(setExampleRelease).catch(() => {});
-  }, []);
+  }, [isDesktop]);
 
   useEffect(() => {
-    if (!sourcePath.trim()) return;
-    setChecking(true);
+    if (!isDesktop || syncing) return;
+    const syncedSource = completedSync.current;
+    completedSync.current = null;
+    if (!hasSource) return;
+
+    let current = true;
+    function report(staleness: AssetStalenessInfo | null) {
+      if (current) setCheckedSource({ key: sourceKey, staleness });
+    }
+
+    // A completed sync already checked the source it wrote.
+    if (syncedSource?.key === sourceKey) {
+      report(syncedSource.staleness);
+      return;
+    }
+
     void checkHytaleAssetStaleness(sourcePath, channel)
-      .then(setStaleness)
-      .catch(() => setStaleness(null))
-      .finally(() => setChecking(false));
-  }, [sourcePath, channel]);
+      .then(report)
+      .catch(() => report(null));
+    return () => { current = false; };
+  }, [channel, hasSource, isDesktop, sourceKey, sourcePath, syncing]);
 
   async function handleSync() {
-    if (!isTauriRuntime()) {
-      addToast("Hytale asset sync is available in the TerraNova desktop app.", "warning");
-      return;
-    }
-    if (!syncEnabled) {
-      addToast("Turn on “Check for stale assets automatically” before syncing.", "warning");
-      return;
-    }
-    if (!sourcePath.trim()) {
-      addToast("Choose a Hytale asset source path first.", "warning");
-      return;
-    }
+    if (!isDesktop || !syncEnabled || !hasSource || syncing) return;
     try {
       setSyncing(true);
+      setCheckedSource(null);
       const result = await runHytaleAssetSync({
         sourcePath,
         commonOverlayEnabled: commonEnabled,
@@ -97,7 +109,7 @@ export function HytaleAssetsPanel() {
         channel,
       });
       setCacheRoot(result.cacheRoot);
-      setStaleness(result.staleness);
+      completedSync.current = { key: sourceKey, staleness: result.staleness };
       addToast(formatHytaleSyncToast(result.result), "success");
     } catch (error) {
       addToast(`Failed to sync Hytale assets: ${error}`, "error");
@@ -107,11 +119,7 @@ export function HytaleAssetsPanel() {
   }
 
   async function handleOpenCache() {
-    if (!cacheRoot) return;
-    if (!isTauriRuntime()) {
-      addToast("Opening the asset cache is available in the TerraNova desktop app.", "warning");
-      return;
-    }
+    if (!isDesktop || !cacheRoot) return;
     try {
       await showInFolder(cacheRoot);
     } catch (error) {
@@ -125,7 +133,31 @@ export function HytaleAssetsPanel() {
     addToast("Cleared cached Hytale asset folder listings.", "success");
   }
 
-  const stale = staleness?.channelMismatch || staleness?.isStale;
+  const checkedCurrentSource = checkedSource?.key === sourceKey ? checkedSource : null;
+  const staleness = checkedCurrentSource?.staleness;
+  let status: string;
+  let statusColor = "border-tn-border/50 text-tn-text-muted";
+  if (syncing) {
+    status = "Syncing Hytale assets…";
+  } else if (!hasSource) {
+    status = "Choose an asset source above.";
+  } else if (!checkedCurrentSource) {
+    status = "Checking the selected source…";
+  } else if (!staleness || staleness.newestSourceSecs === null) {
+    status = "Couldn’t read the selected source. Check the path above.";
+    statusColor = "border-amber-500/40 bg-amber-500/10 text-amber-200";
+  } else if (staleness.channelMismatch) {
+    status = "The cache contains assets from another channel. Sync to switch channels.";
+    statusColor = "border-amber-500/40 bg-amber-500/10 text-amber-200";
+  } else if (!staleness.syncedAt) {
+    status = "Sync to build the asset cache.";
+  } else if (staleness.isStale) {
+    status = "The source has changed. Sync to refresh the cache.";
+    statusColor = "border-amber-500/40 bg-amber-500/10 text-amber-200";
+  } else {
+    status = `Cache is up to date. Last synced ${formatSyncedAt(staleness.syncedAt)}.`;
+    statusColor = "border-emerald-500/30 bg-emerald-500/10 text-emerald-300";
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -134,60 +166,47 @@ export function HytaleAssetsPanel() {
           Asset cache
         </h3>
 
-        <div className="flex items-center gap-2">
-          <input
-            type="text"
-            readOnly
-            aria-label="TerraNova cache folder"
-            value={cacheRoot || "Loading cache path…"}
-            className="min-h-8 flex-1 truncate rounded border border-tn-border bg-tn-bg px-2 font-mono text-[11px] text-tn-text-muted"
-          />
-          <button
-            type="button"
-            onClick={() => void handleOpenCache()}
-            disabled={!cacheRoot}
-            className={actionButton("border-tn-border bg-tn-bg hover:bg-tn-surface")}
-          >
-            Open cache
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleSync()}
-            disabled={syncing}
-            className={actionButton("border-tn-accent text-tn-accent hover:bg-tn-accent/10")}
-          >
-            {syncing ? "Syncing…" : "Sync now"}
-          </button>
-        </div>
-
-        {sourcePath.trim() ? (
-          // Status is conveyed by its text, not only the colour of the border.
-          <p
-            aria-live="polite"
-            className={`rounded border px-3 py-2 text-[11px] ${
-              checking
-                ? "border-tn-border/50 text-tn-text-muted"
-                : stale
-                  ? "border-amber-500/40 bg-amber-500/10 text-amber-200"
-                  : staleness?.syncedAt
-                    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                    : "border-tn-border/50 text-tn-text-muted"
-            }`}
-          >
-            {checking
-              ? "Checking source for updates…"
-              : staleness?.channelMismatch
-                ? "Cache was built from a different channel — re-sync to avoid conflicts."
-                : staleness?.isStale
-                  ? "Source has files newer than your cache — sync to update it."
-                  : staleness?.syncedAt
-                    ? `Cache is up to date · last synced ${formatSyncedAt(staleness.syncedAt)}`
-                    : "Not synced yet — press Sync now to build the cache."}
-          </p>
+        {isDesktop ? (
+          <>
+            <p role="status" className={`rounded border px-3 py-2 text-xs ${statusColor}`}>
+              <span className="font-medium">{channel === "pre-release" ? "Pre-release" : "Release"}.</span>{" "}
+              {status}
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="text"
+                readOnly
+                aria-label="TerraNova cache folder"
+                value={cacheRoot}
+                placeholder="Cache folder unavailable"
+                className="min-h-8 min-w-0 flex-[1_0_12rem] truncate rounded border border-tn-border bg-tn-bg px-2 font-mono text-[11px] text-tn-text-muted"
+              />
+              <button
+                type="button"
+                onClick={() => void handleOpenCache()}
+                disabled={!cacheRoot}
+                className={actionButton("border-tn-border bg-tn-bg hover:bg-tn-surface")}
+              >
+                Open cache
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleSync()}
+                disabled={!syncEnabled || !hasSource || syncing}
+                aria-describedby={!syncEnabled && hasSource ? "hytale-sync-disabled" : undefined}
+                className={actionButton("border-tn-accent text-tn-accent hover:bg-tn-accent/10")}
+              >
+                {syncing ? "Syncing…" : "Sync now"}
+              </button>
+            </div>
+            {!syncEnabled && hasSource && (
+              <p id="hytale-sync-disabled" className="text-xs text-tn-text-muted">
+                Enable “Check for stale assets automatically” above to sync.
+              </p>
+            )}
+          </>
         ) : (
-          <p className="text-[11px] text-tn-text-muted">
-            Set an asset source above, then sync.
-          </p>
+          <p className="text-xs text-tn-text-muted">Open the desktop app to sync your installed Hytale assets.</p>
         )}
 
         <div>
@@ -204,37 +223,23 @@ export function HytaleAssetsPanel() {
         </div>
       </section>
 
-      <section aria-labelledby="assets-manual" className="flex flex-col gap-2">
-        <h3 id="assets-manual" className="text-sm font-medium text-tn-text">
-          Where to point it
-        </h3>
-        <div className="flex flex-col gap-2 rounded border border-tn-border/60 bg-tn-bg/60 p-3 text-[11px] leading-relaxed text-tn-text-muted">
-          <p>
-            <span className="font-medium text-tn-text">Pre-release:</span> target the `Assets.zip`
-            file directly.
-          </p>
-          <p className="rounded border border-tn-border/40 bg-tn-panel/40 px-2 py-1 font-mono text-[10px] text-tn-text">
-            {examplePreRelease || "Resolving path…"}
-          </p>
-          <p>
-            <span className="font-medium text-tn-text">Release:</span> target the `latest` folder or
-            its `Assets.zip`.
-          </p>
-          <p className="rounded border border-tn-border/40 bg-tn-panel/40 px-2 py-1 font-mono text-[10px] text-tn-text">
-            {exampleRelease || "Resolving path…"}
-          </p>
-        </div>
-
-        <div className="flex items-start gap-2 rounded border border-amber-500/30 bg-amber-950 px-3 py-2.5 text-[11px] text-amber-100">
-          <AlertTriangle className="mt-px h-4 w-4 shrink-0 text-amber-300" aria-hidden />
-          <p>
-            The Hytale asset cache can reach{" "}
-            <span className="font-medium text-amber-200">2–4 GB</span> depending on the channel and
-            whether Common assets are included. Check the drive hosting your TerraNova folder has
-            room before syncing.
-          </p>
-        </div>
-      </section>
+      {isDesktop && (
+        <details className="rounded border border-tn-border/60 bg-tn-bg/60">
+          <summary className={`cursor-pointer rounded px-3 py-2 text-xs text-tn-text ${focusRing}`}>
+            Find your Hytale assets
+          </summary>
+          <div className="flex flex-col gap-2 p-3 pt-1 text-xs leading-relaxed text-tn-text-muted">
+            <p><strong>Pre-release.</strong> Select <code>Assets.zip</code>.</p>
+            {examplePreRelease && <p className="break-all font-mono text-[11px]">{examplePreRelease}</p>}
+            <p><strong>Release.</strong> Select the <code>latest</code> folder or its <code>Assets.zip</code>.</p>
+            {exampleRelease && <p className="break-all font-mono text-[11px]">{exampleRelease}</p>}
+            <div className="flex items-start gap-2 text-amber-200">
+              <AlertTriangle className="mt-px h-4 w-4 shrink-0" aria-hidden />
+              <p>Allow 2–4 GB for the asset cache, depending on the channel and Common assets.</p>
+            </div>
+          </div>
+        </details>
+      )}
     </div>
   );
 }

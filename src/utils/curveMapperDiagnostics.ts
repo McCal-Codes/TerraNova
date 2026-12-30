@@ -21,52 +21,46 @@ function readInOut(point: unknown): { inVal: number; outVal: number } | null {
   return { inVal, outVal };
 }
 
-/** Min/max In/Out from Manual curve Points (supports Hytale {In,Out} and editor [x,y]). */
-export function getManualCurveInRange(
-  fields: Record<string, unknown>,
-): ManualCurveInRange | null {
+export interface ManualCurvePoint {
+  inVal: number;
+  outVal: number;
+}
+
+/** Manual curve points sorted by In, from a `Curve.Points` or `Points` field. */
+export function readManualCurvePoints(fields: Record<string, unknown>): ManualCurvePoint[] {
   const curve = fields.Curve;
   const points =
     (curve && typeof curve === "object" && !Array.isArray(curve)
       ? (curve as Record<string, unknown>).Points
       : fields.Points) as unknown[] | undefined;
-  if (!Array.isArray(points) || points.length === 0) return null;
+  if (!Array.isArray(points)) return [];
+  return points
+    .map(readInOut)
+    .filter((p): p is ManualCurvePoint => p != null)
+    .sort((a, b) => a.inVal - b.inVal);
+}
 
-  let minIn = Infinity;
-  let maxIn = -Infinity;
-  let minOut = Infinity;
-  let maxOut = -Infinity;
-  let count = 0;
-
-  for (const point of points) {
-    const parsed = readInOut(point);
-    if (!parsed) continue;
-    count += 1;
-    minIn = Math.min(minIn, parsed.inVal);
-    maxIn = Math.max(maxIn, parsed.inVal);
-    minOut = Math.min(minOut, parsed.outVal);
-    maxOut = Math.max(maxOut, parsed.outVal);
-  }
-
-  if (count === 0) return null;
-  return { minIn, maxIn, minOut, maxOut, pointCount: count };
+/** Min/max In/Out from Manual curve Points (Hytale {In,Out} and editor {x,y}). */
+export function getManualCurveInRange(
+  fields: Record<string, unknown>,
+): ManualCurveInRange | null {
+  const points = readManualCurvePoints(fields);
+  if (points.length === 0) return null;
+  const outs = points.map((p) => p.outVal);
+  return {
+    minIn: points[0]!.inVal,
+    maxIn: points[points.length - 1]!.inVal,
+    minOut: Math.min(...outs),
+    maxOut: Math.max(...outs),
+    pointCount: points.length,
+  };
 }
 
 /** Where a Manual curve crosses Out=0 (linear segments), if any. */
 export function findManualCurveZeroCrossingIn(
   fields: Record<string, unknown>,
 ): number | null {
-  const curve = fields.Curve;
-  const points =
-    (curve && typeof curve === "object" && !Array.isArray(curve)
-      ? (curve as Record<string, unknown>).Points
-      : fields.Points) as unknown[] | undefined;
-  if (!Array.isArray(points) || points.length < 2) return null;
-
-  const parsed = points
-    .map(readInOut)
-    .filter((p): p is { inVal: number; outVal: number } => p != null)
-    .sort((a, b) => a.inVal - b.inVal);
+  const parsed = readManualCurvePoints(fields);
   if (parsed.length < 2) return null;
 
   let best: number | null = null;
@@ -113,14 +107,10 @@ export function findHeightCurveZeroDistance(
     if (!inRange || isLikelyNormalizedCurveOnBlockOffsetInput(inRange)) continue;
 
     const fields = (node.data as Record<string, unknown>).fields as Record<string, unknown> ?? {};
-    const zeroIn = findManualCurveZeroCrossingIn(fields);
+    const zeroIn =
+      findManualCurveZeroCrossingIn(fields)
+      ?? findManualCurveZeroCrossingIn(connectedCurveFields(node.id, nodes, edges));
     if (zeroIn != null) return zeroIn;
-
-    const curveNode = resolveConnectedManualCurveNode(node.id, nodes, edges);
-    if (!curveNode) continue;
-    const curveFields = (curveNode.data as Record<string, unknown>).fields as Record<string, unknown>;
-    const fromConnected = findManualCurveZeroCrossingIn({ Points: curveFields?.Points, Curve: curveFields?.Curve });
-    if (fromConnected != null) return fromConnected;
   }
   return null;
 }
@@ -157,19 +147,29 @@ export function resolveConnectedManualCurveNode(
   return null;
 }
 
+/** Curve fields of the Manual node wired to a CurveMapper's Curve port; empty when there is none. */
+function connectedCurveFields(curveMapperId: string, nodes: Node[], edges: Edge[]): Record<string, unknown> {
+  const curveNode = resolveConnectedManualCurveNode(curveMapperId, nodes, edges);
+  const curveFields = (curveNode?.data as Record<string, unknown> | undefined)?.fields as
+    | Record<string, unknown>
+    | undefined;
+  return { Points: curveFields?.Points, Curve: curveFields?.Curve };
+}
+
+/** A CurveMapper's Manual curve points sorted by In: its own, else the connected Manual node's. */
+export function getCurveMapperManualPoints(curveMapperNode: Node, nodes: Node[], edges: Edge[]): ManualCurvePoint[] {
+  const fields = (curveMapperNode.data as Record<string, unknown>).fields as Record<string, unknown> ?? {};
+  const inline = readManualCurvePoints(fields);
+  return inline.length > 0 ? inline : readManualCurvePoints(connectedCurveFields(curveMapperNode.id, nodes, edges));
+}
+
 export function getCurveMapperManualInRange(
   curveMapperNode: Node,
   nodes: Node[],
   edges: Edge[],
 ): ManualCurveInRange | null {
   const fields = (curveMapperNode.data as Record<string, unknown>).fields as Record<string, unknown> ?? {};
-  const inline = getManualCurveInRange(fields);
-  if (inline) return inline;
-
-  const curveNode = resolveConnectedManualCurveNode(curveMapperNode.id, nodes, edges);
-  if (!curveNode) return null;
-  const curveFields = (curveNode.data as Record<string, unknown>).fields as Record<string, unknown>;
-  return getManualCurveInRange({ Points: curveFields?.Points, Curve: curveFields?.Curve });
+  return getManualCurveInRange(fields) ?? getManualCurveInRange(connectedCurveFields(curveMapperNode.id, nodes, edges));
 }
 
 /** BaseHeight Distance outputs block offsets — curve In in ~0..1 is a normalized-noise profile, not height. */

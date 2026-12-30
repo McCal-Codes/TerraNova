@@ -20,7 +20,7 @@ export const SectionAnchorNode = memo(function SectionAnchorNode({
       style={{ pointerEvents: "all" }}
     >
       <Handle type="target" position={Position.Top} className="!opacity-0 !w-1 !h-1" />
-      <div className="text-[9px] uppercase tracking-wide text-amber-400/80 font-semibold mb-0.5">
+      <div className="text-[10px] uppercase tracking-wide text-amber-400/80 font-semibold mb-0.5">
         Anchor
       </div>
       <div className="text-[11px] font-medium text-amber-100/95 truncate" title={label}>

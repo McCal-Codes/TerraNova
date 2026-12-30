@@ -5,6 +5,19 @@ export interface HandleDef {
   label: string;
   type: "source" | "target";
   category: AssetCategory;
+  /** The game has its own default for this input, so leaving it open is not a problem. */
+  optional?: boolean;
+  /** The only node types that fit, when the category alone lets too many in. */
+  onlyTypes?: readonly string[];
+}
+
+/** Whether a node of `sourceType` fits this input, beyond its category matching. */
+export function acceptsNodeType(handle: HandleDef, sourceType: string): boolean {
+  return !handle.onlyTypes || handle.onlyTypes.includes(sourceType);
+}
+
+export function optionalInput(handle: HandleDef): HandleDef {
+  return { ...handle, optional: true };
 }
 
 /** Grey color used for all input (target) handles */
@@ -22,6 +35,17 @@ export function categoryInput(id: string, label: string, category: AssetCategory
 
 export function categoryOutput(id: string, label: string, category: AssetCategory): HandleDef {
   return { id, label, type: "source", category };
+}
+
+/**
+ * A density that takes one input reads only the first, yet some of the game's own
+ * files list more. The rest get a port of their own so they stay visible.
+ */
+export function unusedInput(handles: HandleDef[], handleId: string): HandleDef | undefined {
+  const index = Number(/^Inputs\[(\d+)\]$/.exec(handleId)?.[1] ?? 0);
+  return index > 0 && handles.some((handle) => handle.id === "Input" && handle.category === AssetCategory.Density)
+    ? densityInput(handleId, `Unused ${index + 1}`)
+    : undefined;
 }
 
 // Category-specific convenience functions
@@ -81,6 +105,13 @@ export function assignmentOutput(id = "output", label = "Output"): HandleDef {
 
 export function vectorInput(id: string, label: string): HandleDef {
   return { id, label, type: "target", category: AssetCategory.VectorProvider };
+}
+/**
+ * Takes the place of a plain X/Y/Z point that can also be typed on the node. The
+ * game reads nothing but a point there, so only a constant vector fits.
+ */
+export function pointInput(id: string, label: string): HandleDef {
+  return { ...optionalInput(vectorInput(id, label)), onlyTypes: ["Vector:Constant"] };
 }
 export function vectorOutput(id = "output", label = "Output"): HandleDef {
   return { id, label, type: "source", category: AssetCategory.VectorProvider };

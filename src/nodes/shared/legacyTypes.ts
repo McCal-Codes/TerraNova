@@ -1,3 +1,5 @@
+import { toBundleTypeKey } from "@/schema/categoryPrefixes";
+
 /**
  * Single source of truth for all legacy type keys — node types that existed
  * in earlier versions of Hytale's worldgen API but are no longer present in
@@ -12,14 +14,42 @@
 // ---------------------------------------------------------------------------
 
 export const PRERELEASE_TYPE_KEYS: ReadonlySet<string> = new Set([
-  // Density — SDF / position nodes new in Hytale pre-release
-  "Cube",
-  "Axis",
-  "Angle",
+  "PropDistribution:VerticalBound",
 ]);
 
 export function isPrereleaseTypeKey(typeKey: string): boolean {
   return PRERELEASE_TYPE_KEYS.has(typeKey);
+}
+
+// Category-qualified registrations present in Update 6 and removed by 0.8.1.
+// Keep the corresponding editor definitions for loading and migrating projects.
+const RETIRED_WORLDGEN_TYPES = new Set([
+  "Density:Amplitude", "Density:AmplitudeConstant", "Density:Cache2D",
+  "Density:Ceiling", "Density:Floor", "Density:Gradient", "Density:Offset",
+  "Density:OffsetConstant", "Density:Pipeline", "Density:SmoothCeiling",
+  "Density:SmoothFloor",
+  "Directionality:Imported", "Directionality:Pattern", "Directionality:Random",
+  "Directionality:Static", "PointGenerator:Mesh", "PositionProvider:Mesh2D",
+  "PositionProvider:Mesh3D", "Prop:Box", "Prop:Cluster", "Prop:Column",
+  "Scanner:Area", "Scanner:ColumnLinear", "Scanner:ColumnRandom",
+]);
+
+const RETIRED_PRERELEASE_TYPES = new Set([
+  "MaterialProvider:DownwardDepth", "MaterialProvider:DownwardSpace",
+  "MaterialProvider:TerrainDensity", "MaterialProvider:UpwardDepth",
+  "MaterialProvider:UpwardSpace",
+]);
+
+export function isWorldgenTypeRetired(typeKey: string, channel?: string | null): boolean {
+  const registryKey = typeKey.includes(":") ? toBundleTypeKey(typeKey) : `Density:${typeKey}`;
+  return RETIRED_WORLDGEN_TYPES.has(registryKey)
+    || (channel === "pre-release" && RETIRED_PRERELEASE_TYPES.has(registryKey));
+}
+
+export function canCreateWorldgenNode(typeKey: string, channel: string): boolean {
+  return isPaletteTypeKeyVisible(typeKey)
+    && !isWorldgenTypeRetired(typeKey, channel)
+    && (channel === "pre-release" || !isPrereleaseTypeKey(typeKey));
 }
 export const LEGACY_TYPE_KEYS: ReadonlySet<string> = new Set([
   // Density (43 legacy — all removed from the registry)

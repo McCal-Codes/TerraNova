@@ -109,7 +109,7 @@ export function PerformanceOverlay() {
               e.stopPropagation();
               resetPosition();
             }}
-            className="p-0.5 rounded text-tn-text-muted hover:text-tn-text hover:bg-tn-surface transition-colors text-[9px]"
+            className="p-0.5 rounded text-tn-text-muted hover:text-tn-text hover:bg-tn-surface transition-colors text-[10px]"
             title="Reset position"
           >
             ↺
@@ -137,7 +137,7 @@ export function PerformanceOverlay() {
           {!loadingActive && mode === "2d" && !density && (
             <p className="text-[10px] text-tn-text-muted">Waiting for preview eval…</p>
           )}
-          <p className="text-[9px] text-tn-text-muted/80 leading-snug pt-0.5">
+          <p className="text-[10px] text-tn-text-muted/80 leading-snug pt-0.5">
             Drag header to move. Dev Tools → Preview for pipeline snapshot.
           </p>
         </div>

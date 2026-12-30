@@ -130,6 +130,8 @@ export function CrossSectionPlot() {
   return (
     <div ref={containerRef} className="relative w-full h-[120px] border-t border-tn-border bg-tn-bg">
       <canvas
+        role="img"
+        aria-label="Cross-section plot"
         ref={canvasRef}
         className="w-full h-full cursor-crosshair"
         onMouseMove={onMouseMove}
@@ -137,7 +139,7 @@ export function CrossSectionPlot() {
       />
       {hover && (
         <div
-          className="absolute pointer-events-none px-1.5 py-0.5 bg-tn-panel/95 border border-tn-border rounded text-[9px] text-tn-text font-mono z-10"
+          className="absolute pointer-events-none px-1.5 py-0.5 bg-tn-panel/95 border border-tn-border rounded text-[10px] text-tn-text font-mono z-10"
           style={{ left: Math.min(hover.x, containerRef.current!.clientWidth - 120), top: Math.max(0, hover.y - 28) }}
         >
           d={hover.sample.distance.toFixed(1)} val={hover.sample.value.toFixed(4)}

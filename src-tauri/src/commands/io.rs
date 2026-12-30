@@ -446,8 +446,8 @@ pub fn create_blank_project(target_path: String) -> Result<(), String> {
     }
 
     let settings = serde_json::json!({
-        "CustomConcurrency": -1,
-        "BufferCapacityFactor": 0.3,
+        "ConcurrencyOverride": 0,
+        "BufferCapacityFactor": 0.15,
         "TargetViewDistance": 512.0,
         "TargetPlayerCount": 3.0,
         "StatsCheckpoints": []

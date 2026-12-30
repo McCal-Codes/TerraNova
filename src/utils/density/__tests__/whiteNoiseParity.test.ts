@@ -38,7 +38,7 @@ describe("white noise parity: positional hash", () => {
 });
 
 describe("white noise parity: density node", () => {
-  it("matches WhiteNoiseDensity.process() from the V2 jar", () => {
+  it("matches WhiteNoiseDensity.evaluate() from the V2 jar", () => {
     const failures: string[] = [];
     for (const c of CASES) {
       let i = 0;

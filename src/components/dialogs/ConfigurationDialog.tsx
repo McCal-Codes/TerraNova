@@ -191,6 +191,7 @@ function SelectControl<T extends string | number>({
       <div className="flex items-center justify-between">
         <label className="text-sm font-medium">{label}</label>
         <select
+          aria-label={label}
           value={String(value)}
           onChange={(e) => {
             const parsed = options.find((o) => String(o.value) === e.target.value);

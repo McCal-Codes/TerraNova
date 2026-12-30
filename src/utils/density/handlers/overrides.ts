@@ -18,6 +18,18 @@ const handleZOverride: NodeHandler = (ctx, fields, inputs, x, y) => {
 
 const handleAnchor: NodeHandler = (ctx, fields, inputs, x, y, z) => {
   const isReversed = fields.Reversed === true;
+  // Inside a graph content density the anchor is the graph node being sampled.
+  const graphAnchor = ctx.graphSample;
+  if (graphAnchor) {
+    const sign = isReversed ? 1 : -1;
+    return ctx.getInput(
+      inputs,
+      "Input",
+      x + sign * graphAnchor.anchorX,
+      y + sign * graphAnchor.anchorY,
+      z + sign * graphAnchor.anchorZ,
+    );
+  }
   if (ctx.anchorSet) {
     if (isReversed) {
       return ctx.getInput(inputs, "Input", x + ctx.anchorX, y + ctx.anchorY, z + ctx.anchorZ);

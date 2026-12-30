@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
+import { readSettingsConfig, writeSettingsConfig } from "@/utils/settingsConfig";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { useProjectStore } from "@/stores/projectStore";
 import { useEditorStore } from "@/stores/editorStore";
@@ -33,7 +34,8 @@ import { extractPreservedNodeEditorMetadata } from "@/utils/nodeEditorMetadata";
 import { mergeImportGraph } from "@/utils/importAnnotations";
 import { buildImportLayoutOptions } from "@/utils/importLayout";
 import type { ImportLayoutMode, LayoutOffset } from "@/utils/applyHytaleImportLayout";
-import { buildPropEntryFromSection, buildPropSectionGraph } from "@/utils/propSectionAssets";
+import { extractNoiseRangeFromWorldStructure } from "@/utils/applyWorldStructureImport";
+import { buildPropEntryFromSection, buildPropSectionGraph, readPropMeta } from "@/utils/propSectionAssets";
 import { sortPropSectionKeys } from "@/utils/propSectionKeys";
 import {
   collectBiomeSectionNodeIds,
@@ -179,7 +181,7 @@ async function extractBiomeSections(
   if (terrain && typeof terrain === "object") {
     const density = terrain.Density;
     if (density && typeof density === "object" && "Type" in (density as Record<string, unknown>)) {
-      const { nodes, edges } = jsonToGraph(density as Record<string, unknown>, 0, 0, "terrain");
+      const { nodes, edges } = jsonToGraph(density as Record<string, unknown>, 0, 0, "terrain", "Density");
       // Tag the last node (root) with _outputNode and _biomeField
       let terrainOutputId: string | null = null;
       if (nodes.length > 0) {
@@ -319,10 +321,7 @@ async function extractBiomeSections(
     // be able to tell "no MapColor" apart from a colour someone chose.
     MapColor: typeof wrapper.MapColor === "string" ? wrapper.MapColor : undefined,
     propMeta: Array.isArray(props)
-      ? (props as Record<string, unknown>[]).map((p) => ({
-          Runtime: (p.Runtime as number) ?? 0,
-          Skip: (p.Skip as boolean) ?? false,
-        }))
+      ? (props as Record<string, unknown>[]).map(readPropMeta)
       : [],
   };
 
@@ -576,8 +575,7 @@ export function useTauriIO() {
             const store = useEditorStore.getState();
 
             // Extract biome ranges
-            const biomes = Array.isArray(typed.Biomes) ? typed.Biomes as { Biome: string; Min: number; Max: number }[] : [];
-            store.setBiomeRanges(biomes.map((b) => ({ Biome: b.Biome, Min: b.Min, Max: b.Max })));
+            store.setBiomeRanges(extractNoiseRangeFromWorldStructure(typed).biomeRanges);
 
             // Extract config
             store.setNoiseRangeConfig({
@@ -589,7 +587,7 @@ export function useTauriIO() {
             // Graph the Density subtree (if present and typed)
             const density = typed.Density;
             if (density && typeof density === "object" && "Type" in (density as Record<string, unknown>)) {
-              const { nodes: newNodes, edges: newEdges } = jsonToGraph(density as Record<string, unknown>);
+              const { nodes: newNodes, edges: newEdges } = jsonToGraph(density as Record<string, unknown>, 0, 0, undefined, "Density");
               const layoutResult = await mergeImportGraph(newNodes, newEdges, importMeta, {
                 ...buildImportLayoutOptions(importMeta),
                 autoFrame: { sectionKey: "Density", edges: newEdges },
@@ -651,13 +649,7 @@ export function useTauriIO() {
           // Settings file — flat config with no graph
           const raw = content as Record<string, unknown>;
           const store = useEditorStore.getState();
-          store.setSettingsConfig({
-            CustomConcurrency: (raw.CustomConcurrency as number) ?? -1,
-            BufferCapacityFactor: (raw.BufferCapacityFactor as number) ?? 0.4,
-            TargetViewDistance: (raw.TargetViewDistance as number) ?? 1024,
-            TargetPlayerCount: (raw.TargetPlayerCount as number) ?? 8,
-            StatsCheckpoints: Array.isArray(raw.StatsCheckpoints) ? raw.StatsCheckpoints as number[] : [],
-          });
+          store.setSettingsConfig(readSettingsConfig(raw));
           store.setEditingContext("Settings");
           store.setOriginalWrapper(raw);
           setNodes([]);
@@ -848,9 +840,9 @@ export function useTauriIO() {
           const wrapper = content as Record<string, unknown>;
           let foundTypedAsset = false;
 
-          for (const [, val] of Object.entries(wrapper)) {
+          for (const [field, val] of Object.entries(wrapper)) {
             if (val && typeof val === "object" && "Type" in (val as Record<string, unknown>)) {
-              const { nodes: newNodes, edges: newEdges } = jsonToGraph(val as Record<string, unknown>);
+              const { nodes: newNodes, edges: newEdges } = jsonToGraph(val as Record<string, unknown>, 0, 0, undefined, field);
               const assetType = String((val as Record<string, unknown>).Type ?? "Graph");
               const layoutResult = await mergeImportGraph(newNodes, newEdges, importMeta, {
                 ...buildImportLayoutOptions(importMeta),
@@ -877,13 +869,7 @@ export function useTauriIO() {
             // Safety net: if path detection already flagged Settings, load as settings with defaults
             if (store.editingContext === "Settings") {
               const raw = wrapper;
-              store.setSettingsConfig({
-                CustomConcurrency: (raw.CustomConcurrency as number) ?? -1,
-                BufferCapacityFactor: (raw.BufferCapacityFactor as number) ?? 0.4,
-                TargetViewDistance: (raw.TargetViewDistance as number) ?? 1024,
-                TargetPlayerCount: (raw.TargetPlayerCount as number) ?? 8,
-                StatsCheckpoints: Array.isArray(raw.StatsCheckpoints) ? raw.StatsCheckpoints as number[] : [],
-              });
+              store.setSettingsConfig(readSettingsConfig(raw));
               store.setOriginalWrapper(raw);
               setNodes([]);
               setEdges([]);
@@ -964,13 +950,7 @@ export function useTauriIO() {
       }
 
       if (editingContext === "Settings" && settingsConfig && originalWrapper) {
-        const output: Record<string, unknown> = { ...originalWrapper };
-        output.CustomConcurrency = settingsConfig.CustomConcurrency;
-        output.BufferCapacityFactor = settingsConfig.BufferCapacityFactor;
-        output.TargetViewDistance = settingsConfig.TargetViewDistance;
-        output.TargetPlayerCount = settingsConfig.TargetPlayerCount;
-        output.StatsCheckpoints = settingsConfig.StatsCheckpoints;
-        await writeAssetFile(currentFile, output);
+        await writeAssetFile(currentFile, writeSettingsConfig(settingsConfig, originalWrapper));
         markFileSaved(currentFile);
         return;
       }

@@ -261,8 +261,8 @@ fn slugify_hytale_mod_name(value: &str) -> String {
 
 fn write_settings(gen: &Path) -> Result<(), Box<dyn std::error::Error>> {
     let settings = json!({
-        "CustomConcurrency": -1,
-        "BufferCapacityFactor": 0.3,
+        "ConcurrencyOverride": 0,
+        "BufferCapacityFactor": 0.15,
         "TargetViewDistance": 512.0,
         "TargetPlayerCount": 3.0,
         "StatsCheckpoints": []

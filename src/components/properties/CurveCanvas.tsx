@@ -866,6 +866,8 @@ export function CurveCanvas({ points, onChange, onCommit, evaluator, label, comp
     return (
       <div ref={containerRef} style={{ width: "100%", height: canvasHeight }}>
         <canvas
+          role="img"
+          aria-label="Curve preview"
           ref={canvasRef}
           style={{ display: "block" }}
           onPointerMove={isDocsCompact ? handlePointerMove : undefined}
@@ -913,6 +915,8 @@ export function CurveCanvas({ points, onChange, onCommit, evaluator, label, comp
       )}
       <div ref={containerRef} style={{ width: "100%", height: CANVAS_HEIGHT }}>
         <canvas
+          role="img"
+          aria-label="Curve editor"
           ref={canvasRef}
           style={{ display: "block" }}
           onPointerDown={handlePointerDown}

@@ -62,6 +62,26 @@ const handleSum: NodeHandler = (ctx, _fields, inputs, x, y, z) => {
   return sum;
 };
 
+const clampTo = (value: number, limit: number) => Math.min(limit, Math.max(-limit, value));
+
+const TRIG_FUNCTIONS: Record<string, (value: number) => number> = {
+  Sin: Math.sin,
+  Cos: Math.cos,
+  Tan: (value) => clampTo(Math.tan(value), 1_000_000),
+  Asin: (value) => Math.asin(clampTo(value, 1)),
+  Acos: (value) => Math.acos(clampTo(value, 1)),
+  Atan: Math.atan,
+};
+
+/** The game's `TrigDensity`: in radians, after `InputScale`, and 0 for anything not finite. */
+const handleTrig: NodeHandler = (ctx, fields, inputs, x, y, z) => {
+  const source = inputs.get("Input");
+  if (!source) return 0;
+  const apply = TRIG_FUNCTIONS[String(fields.Function ?? "Sin")] ?? Math.sin;
+  const result = apply(ctx.evaluate(source, x, y, z) * Number(fields.InputScale ?? 1));
+  return Number.isFinite(result) ? result : 0;
+};
+
 const handleWeightedSum: NodeHandler = (ctx, fields, inputs, x, y, z) => {
   const weights = (fields.Weights as number[]) ?? [];
   let wsum = 0;
@@ -79,7 +99,7 @@ const handleMultiplier: NodeHandler = (ctx, _fields, inputs, x, y, z) => {
   if (inputs.has("InputA") || inputs.has("InputB")) {
     return ctx.getInput(inputs, "InputA", x, y, z) * ctx.getInput(inputs, "InputB", x, y, z);
   }
-  return prod;
+  return inputs.has("Inputs[0]") ? prod : 0; // MultiplierDensity: no inputs is 0
 };
 
 export function buildArithmeticHandlers(): Map<string, NodeHandler> {
@@ -99,6 +119,7 @@ export function buildArithmeticHandlers(): Map<string, NodeHandler> {
     ["Pow", handlePow],
     ["Sum", handleSum],
     ["WeightedSum", handleWeightedSum],
+    ["Trig", handleTrig],
     ["Multiplier", handleMultiplier],
     ["Product", handleMultiplier],
   ]);

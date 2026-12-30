@@ -147,6 +147,8 @@ export function ShapePreviewCard({
     <div className="flex flex-col gap-1 border-t border-tn-border pt-2 mt-1 min-w-0">
       <span className="text-xs text-tn-text-muted">Shape preview</span>
       <canvas
+        role="img"
+        aria-label="Shape slice preview"
         ref={canvasRef}
         className="border border-tn-border w-full max-w-full aspect-square"
         style={{ imageRendering: "pixelated", borderRadius: 4, maxHeight: CANVAS_SIZE }}

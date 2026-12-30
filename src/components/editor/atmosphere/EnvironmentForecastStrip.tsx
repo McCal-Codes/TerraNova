@@ -110,7 +110,7 @@ export function EnvironmentForecastStrip({
                   opacity: inherited ? 0.72 : 1,
                 }}
               />
-              <p className="py-1 text-center text-[9px] font-mono text-tn-text-muted">{hour}</p>
+              <p className="py-1 text-center text-[10px] font-mono text-tn-text-muted">{hour}</p>
             </button>
           );
         })}

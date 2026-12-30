@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useCallback } from "react";
+import { lazy, Suspense, useEffect, useCallback, useRef } from "react";
+import { useCompactOnOverflow } from "@/hooks/useCompactOnOverflow";
 
 import {
 
@@ -43,7 +44,7 @@ import { saveRef } from "@/utils/saveRef";
 
 import { handleAutoLayout, handleAutoLayoutSelected, handleTidyUp } from "@/utils/layoutActions";
 
-import { ToolbarButton, ToolbarDivider, chromeIconClass } from "@/components/ui/editorChrome";
+import { ToolbarButton, ToolbarDivider, chromeIconClass, toolbarCompactClass } from "@/components/ui/editorChrome";
 
 const iconProps = { className: chromeIconClass, strokeWidth: 2 as const };
 
@@ -112,6 +113,8 @@ export function Toolbar() {
   );
 
   const showMinimap = useUIStore((s) => s.showMinimap);
+  const rowRef = useRef<HTMLDivElement>(null);
+  const compact = useCompactOnOverflow(rowRef);
   const toggleMinimap = useUIStore((s) => s.toggleMinimap);
 
   function fitGraph() {
@@ -162,7 +165,10 @@ export function Toolbar() {
 
     <>
 
-      <div className="flex h-9 shrink-0 items-center gap-1 border-b border-tn-border bg-tn-surface px-2">
+      <div
+        ref={rowRef}
+        className={`flex h-9 min-w-0 shrink-0 items-center gap-1 overflow-hidden border-b border-tn-border bg-tn-surface px-2 ${compact ? toolbarCompactClass : ""}`}
+      >
 
         <div className="flex items-center gap-0.5">
 

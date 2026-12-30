@@ -44,6 +44,9 @@ export interface Mesh2DPosition extends PositionProviderFields {
   Type: "Mesh2D";
   Resolution?: number;
   Jitter?: number;
+  /** Height of every position. */
+  PointsY?: number;
+  Seed?: string;
 }
 
 export interface Mesh3DPosition extends PositionProviderFields {
@@ -55,7 +58,7 @@ export interface Mesh3DPosition extends PositionProviderFields {
 export interface FieldFunctionPosition extends PositionProviderFields {
   Type: "FieldFunction";
   FieldFunction?: unknown;
-  Threshold?: number;
+  Delimiters?: { Min: number; Max: number }[];
   PositionProvider?: PositionProviderFields;
 }
 

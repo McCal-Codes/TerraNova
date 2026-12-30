@@ -12,7 +12,7 @@ function RoughnessBar({ value }: { value: number }) {
 export function MaterialLegend({ materials }: { materials: VoxelMaterial[] }) {
   return (
     <div className={`flex max-h-[50vh] min-w-[140px] flex-col gap-1 overflow-y-auto px-2 py-1.5 ${previewHudPanelClass}`}>
-      <span className="text-[9px] text-tn-text-muted font-medium">Materials</span>
+      <span className="text-[10px] text-tn-text-muted font-medium">Materials</span>
       {materials.map((mat, i) => {
         const roughness = mat.roughness ?? 0.8;
         const metalness = mat.metalness ?? 0;
@@ -37,7 +37,7 @@ export function MaterialLegend({ materials }: { materials: VoxelMaterial[] }) {
               {/* Metalness badge */}
               {isMetallic && (
                 <span
-                  className="text-[8px] leading-none px-0.5 rounded"
+                  className="text-[10px] leading-none px-0.5 rounded"
                   style={{ color: "#d0c060", background: "#d0c06022" }}
                   title={`Metalness: ${Math.round(metalness * 100)}%`}
                 >
@@ -47,7 +47,7 @@ export function MaterialLegend({ materials }: { materials: VoxelMaterial[] }) {
               {/* Emissive badge */}
               {isEmissive && (
                 <span
-                  className="text-[8px] leading-none px-0.5 rounded"
+                  className="text-[10px] leading-none px-0.5 rounded"
                   style={{ color: mat.emissive ?? "#ff8800", background: `${mat.emissive ?? "#ff8800"}22` }}
                   title={`Emissive ${Math.round((mat.emissiveIntensity ?? 0) * 10) / 10}x`}
                 >

@@ -427,6 +427,8 @@ export const FIELD_DESCRIPTIONS: Record<string, Record<string, string | FieldDes
   Mesh2D: {
     Resolution: "Grid spacing in blocks between adjacent positions. Lower values create denser grids.",
     Jitter: "Random offset applied to each grid point (0 = perfect grid, 1 = up to one cell of random displacement).",
+    PointsY: "World height, in blocks, that every position is placed at.",
+    Seed: "Text that decides the random offsets. Two meshes with the same seed get the same pattern.",
   },
   Mesh3D: {
     Resolution: "Grid spacing in blocks between adjacent positions in all 3 axes.",
@@ -435,6 +437,9 @@ export const FIELD_DESCRIPTIONS: Record<string, Record<string, string | FieldDes
   FieldFunction: {
     Threshold: "Minimum density value required to keep a position. Positions with density below this are discarded.",
     Delimiters: "Noise bands — each maps a Min/Max field range to props placed when the noise value falls in that band.",
+  },
+  "Position:FieldFunction": {
+    Delimiters: "Keeps a position when its field value falls in any of these ranges. Min is included, Max is not.",
   },
   Occurrence: {
     Seed: "Random seed for deterministic position filtering.",
@@ -460,10 +465,10 @@ export const FIELD_DESCRIPTIONS: Record<string, Record<string, string | FieldDes
   Prefab: {
     Path: "File path to the prefab asset within the asset pack (e.g. 'props/oak_tree.json').",
     WeightedPrefabPaths: "List of prefab paths with weights. Higher-weight paths are chosen more often when multiple are present.",
-    LegacyPath: "When true, uses the legacy single-path format instead of WeightedPrefabPaths.",
-    LoadEntities: "Whether to load entity data embedded in the prefab. Disable to place only blocks.",
-    MoldingDirection: "Direction to mold the prefab to the terrain surface: NONE (no molding), UP, DOWN, NORTH, SOUTH, EAST, or WEST.",
-    MoldingChildren: "When true, child prefabs are also molded to the terrain surface along with the parent.",
+    LegacyPath: "When true, uses the legacy single-path format instead of WeightedPrefabPaths. The game (0.8.3) no longer reads this; it is shown only when a file already has it.",
+    LoadEntities: "Whether to load entity data embedded in the prefab. Disable to place only blocks. The game (0.8.3) no longer reads this; it is shown only when a file already has it.",
+    MoldingDirection: "Direction to mold the prefab to the terrain surface: NONE (no molding), UP, DOWN, NORTH, SOUTH, EAST, or WEST. The game (0.8.3) no longer reads this; it is shown only when a file already has it.",
+    MoldingChildren: "When true, child prefabs are also molded to the terrain surface along with the parent. The game (0.8.3) no longer reads this; it is shown only when a file already has it.",
   },
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -587,7 +592,7 @@ export const FIELD_DESCRIPTIONS: Record<string, Record<string, string | FieldDes
   // SETTINGS
   // ═══════════════════════════════════════════════════════════════════════════
   Settings: {
-    CustomConcurrency: "Number of threads for worldgen. -1 = auto (uses all available cores).",
+    ConcurrencyOverride: "Number of threads for worldgen. 0 = auto (the game picks from the available cores).",
     BufferCapacityFactor: "Memory multiplier for chunk buffer allocation. Higher values use more RAM but may reduce chunk loading stalls.",
     TargetViewDistance: "Maximum render distance in blocks. Higher values generate more terrain but use more CPU/memory.",
     TargetPlayerCount: "Expected number of simultaneous players. Affects buffer pre-allocation sizing.",

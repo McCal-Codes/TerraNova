@@ -133,7 +133,7 @@ export function BookmarkPanel({ embedded = false }: BookmarkPanelProps) {
               )}
 
               {/* Zoom level */}
-              <span className="text-[9px] text-tn-text-muted shrink-0">
+              <span className="text-[10px] text-tn-text-muted shrink-0">
                 {Math.round(bookmark.zoom * 100)}%
               </span>
 
@@ -150,7 +150,7 @@ export function BookmarkPanel({ embedded = false }: BookmarkPanelProps) {
         </div>
       )}
 
-      <div className="px-3 py-1.5 border-t border-tn-border text-[9px] text-tn-text-muted/60">
+      <div className="px-3 py-1.5 border-t border-tn-border text-[10px] text-tn-text-muted/60">
         Ctrl+Shift+1-9 save \u00B7 Alt+1-9 jump
       </div>
     </div>

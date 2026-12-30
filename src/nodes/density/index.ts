@@ -80,6 +80,7 @@ export {
   MaxNode,
   AverageFunctionNode,
   MultiMixNode,
+  SelfMixNode,
 } from "./CombinatorNodes";
 
 // Transform nodes
@@ -136,6 +137,8 @@ export {
   OneNode,
   ExportedDensityNode,
 } from "./SpecialNodes";
+
+export { LogicNode, TrigNode } from "./LogicNodes";
 
 // Shape SDF nodes
 export {

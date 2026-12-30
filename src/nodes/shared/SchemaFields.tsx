@@ -10,6 +10,7 @@
  */
 
 import { memo } from "react";
+import { useNodeConnections } from "@xyflow/react";
 import { getNodeFields, type FieldDef } from "@/schema/schemaLoader";
 import { safeDisplay } from "./displayUtils";
 import { formatRange, formatVec3 } from "./formatters";
@@ -138,6 +139,7 @@ function isDisplayableField(def: FieldDef): boolean {
 /**
  * Renders all displayable fields defined in the schema for a given node type.
  * Filters out asset-reference fields (those are shown as port connections).
+ * A field whose port is connected says so, since its typed value is not used.
  * Returns null if the type has no displayable fields or is not in the bundle.
  */
 export const SchemaFields = memo(function SchemaFields({
@@ -146,6 +148,7 @@ export const SchemaFields = memo(function SchemaFields({
 }: SchemaFieldsProps) {
   const defs = getNodeFields(typeKey);
   const displayable = defs.filter(isDisplayableField);
+  const connected = new Set(useNodeConnections({ handleType: "target" }).map((connection) => connection.targetHandle));
   if (displayable.length === 0) return null;
 
   return (
@@ -155,7 +158,7 @@ export const SchemaFields = memo(function SchemaFields({
         return (
           <div key={def.name} className="flex items-start justify-between gap-2 min-w-0">
             <span className="text-tn-text-muted shrink-0">{getLabel(def.name)}</span>
-            <span className="min-w-0 truncate text-right">{formatFieldValue(value, def)}</span>
+            <span className="min-w-0 truncate text-right">{connected.has(def.name) ? "Connected" : formatFieldValue(value, def)}</span>
           </div>
         );
       })}

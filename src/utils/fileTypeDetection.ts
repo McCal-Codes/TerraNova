@@ -1,9 +1,11 @@
 import { isHytaleNativeFormat, hytaleToInternal, hytaleToInternalBiome, type ImportMetadata } from "@/utils/hytaleToInternal";
 import { internalToHytale, internalToHytaleBiome } from "@/utils/internalToHytale";
+import { rootNodeType } from "@/utils/graphToJson";
 import { hasOldTerraNovaNaming, migrateAssetTree } from "@/utils/migration";
 import { migrateLegacyPropsAndAtmosphere } from "@/utils/migrateLegacyPropsAndAtmosphere";
 import type { PreservedNodeEditorMetadata } from "@/utils/nodeEditorMetadata";
 import type { Node } from "@xyflow/react";
+import { HYTALE_ARRAY_TO_NAMED } from "@/utils/translationMaps";
 
 /**
  * Detect whether a JSON object is a biome wrapper file (non-typed, contains Terrain).
@@ -28,7 +30,7 @@ export function isSettingsFile(content: Record<string, unknown>, filePath: strin
     return true;
   }
   // Content heuristic: 2+ of the 5 known settings keys (without a Type field)
-  const SETTINGS_KEYS = ["CustomConcurrency", "BufferCapacityFactor", "TargetViewDistance", "TargetPlayerCount", "StatsCheckpoints"];
+  const SETTINGS_KEYS = ["ConcurrencyOverride", "CustomConcurrency", "BufferCapacityFactor", "TargetViewDistance", "TargetPlayerCount", "StatsCheckpoints"];
   const matchCount = SETTINGS_KEYS.filter((k) => k in content).length;
   return matchCount >= 2;
 }
@@ -103,6 +105,16 @@ function hasHytaleFieldNames(content: Record<string, unknown>): boolean {
       for (const [field, types] of Object.entries(HYTALE_ONLY_FIELDS)) {
         if (field in rec && types.includes(type)) return true;
       }
+      // The editor keeps the name of a return type here; the game keeps the whole asset
+      if (type === "PositionsCellNoise" && typeof rec.ReturnType === "object" && rec.ReturnType !== null) return true;
+      // Shapes only the game's format has. Hand-written files carry no $NodeId, and
+      // these are what tells them from an old TerraNova file.
+      if (Array.isArray(rec.Inputs) && type in HYTALE_ARRAY_TO_NAMED) return true;
+      if (Array.isArray(rec.Delimiters)) return true;
+      if (typeof rec.PointGenerator === "object" && rec.PointGenerator !== null) return true;
+    } else if (typeof rec.Solid === "string") {
+      // A block written as { Solid: "Rock_Stone" }; the editor keeps the name alone
+      return true;
     }
 
     // Recurse into child objects
@@ -205,11 +217,19 @@ export function normalizeExport(
   preservedMetadata?: PreservedNodeEditorMetadata | null,
 ): Record<string, unknown> {
   if ("Type" in content) {
-    return internalToHytale(
-      content as { Type: string; [key: string]: unknown },
+    const rootType = rootNodeType(content);
+    const result = internalToHytale(
+      // "Prop:Constant" tells the exporter which kind of Constant the file holds
+      (rootType?.endsWith(`:${content.Type}`) ? { ...content, Type: rootType } : content) as { Type: string; [key: string]: unknown },
       nodes,
       preservedMetadata,
     );
+    // Spawn positions are never turned into a graph, so they are still in the
+    // game's format. Converting them again would read them as density nodes.
+    if (content.Type === "NoiseRange" && "SpawnPositions" in content) {
+      result.SpawnPositions = content.SpawnPositions;
+    }
+    return result;
   }
   return content;
 }
